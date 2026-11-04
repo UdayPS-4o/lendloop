@@ -49,6 +49,12 @@ const csp = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Tailwind v4 via its Turbopack loader (no PostCSS config needed).
+  turbopack: {
+    rules: {
+      "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" },
+    },
+  },
   async headers() {
     return [
       {

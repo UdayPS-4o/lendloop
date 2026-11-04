@@ -55,15 +55,17 @@ const T = {
 }[e.type];
 
 const url = safeUrl(e.loan.url);
+// Correlation id (no PII): matches the loan timeline and the admin console.
+const ref = String(e.traceId || '').replace(/[^a-f0-9]/gi, '').slice(0, 16);
 const html =
-  '<div style="font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;background:#f6f4ef;padding:32px">' +
-  '<div style="max-width:520px;margin:0 auto;background:#fff;border-radius:16px;padding:32px;border:1px solid #e7e2d8">' +
-  '<div style="font-weight:700;font-size:18px;color:#1f3d2b;margin-bottom:24px">↻ LendLoop</div>' +
-  '<h1 style="font-size:22px;margin:0 0 12px;color:#14211a">' + esc(T.heading) + '</h1>' +
-  '<p style="font-size:15px;line-height:1.6;color:#3b4a40;margin:0 0 8px">Hi ' + esc(e.recipient.firstName) + ',</p>' +
-  '<p style="font-size:15px;line-height:1.6;color:#3b4a40;margin:0 0 24px">' + T.body + '</p>' +
-  '<a href="' + esc(url) + '" style="display:inline-block;background:#1f3d2b;color:#fff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:600">' + esc(T.cta) + '</a>' +
-  '<p style="font-size:12px;color:#8a8f86;margin:28px 0 0">You are receiving this because you use LendLoop. Details stay in the app — this email only tells you something changed.</p>' +
+  '<div style="font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;background:#eceee9;padding:32px">' +
+  '<div style="max-width:520px;margin:0 auto;background:#fff;border-radius:16px;padding:32px;border:1px solid #d2d7cf">' +
+  '<div style="font-weight:700;font-size:18px;color:#24503a;margin-bottom:24px">↻ LendLoop</div>' +
+  '<h1 style="font-size:22px;margin:0 0 12px;color:#17211b">' + esc(T.heading) + '</h1>' +
+  '<p style="font-size:15px;line-height:1.6;color:#46524a;margin:0 0 8px">Hi ' + esc(e.recipient.firstName) + ',</p>' +
+  '<p style="font-size:15px;line-height:1.6;color:#46524a;margin:0 0 24px">' + T.body + '</p>' +
+  '<a href="' + esc(url) + '" style="display:inline-block;background:#24503a;color:#fff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:600">' + esc(T.cta) + '</a>' +
+  '<p style="font-size:12px;color:#7a857d;margin:28px 0 0">You are receiving this because you use LendLoop. Details stay in the app — this email only tells you something changed.<br>Ref ' + esc(ref) + '</p>' +
   '</div></div>';
 
 return {
@@ -73,7 +75,7 @@ return {
     channel: e.recipient.email ? 'email' : 'log',
     to: e.recipient.email,
     subject: line(T.subject),
-    text: 'Hi ' + e.recipient.firstName + ',\n\n' + T.text + '\n\n' + T.cta + ': ' + url + '\n\n— LendLoop',
+    text: 'Hi ' + e.recipient.firstName + ',\n\n' + T.text + '\n\n' + T.cta + ': ' + url + '\n\n— LendLoop' + (ref ? '\nRef ' + ref : ''),
     html,
   },
 };

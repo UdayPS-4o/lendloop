@@ -146,6 +146,10 @@
   color: var(--color-ink-faint);
   text-decoration: line-through;
 }
+.booked-swatch {
+  background-image: repeating-linear-gradient(-45deg, var(--color-brick-soft) 0 3px, var(--color-panel) 3px 6px);
+  box-shadow: inset 0 0 0 1px var(--color-brick-soft);
+}
 .rdp-root .rdp-disabled:not(.booked) {
   opacity: 0.35;
 }
