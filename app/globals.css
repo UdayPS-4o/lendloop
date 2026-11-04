@@ -1,0 +1,151 @@
+@import "tailwindcss";
+
+/*
+ * LendLoop design tokens — "the shed's shadow board".
+ * Painted pegboard zinc, machine-shop green, safety-yellow due tags, brick for
+ * trouble. Display type is a stencil (used only for the wordmark + hero);
+ * everything else is a workshop grotesque with mono for date stamps & data.
+ */
+@theme {
+  --color-board: #eceee9;
+  --color-panel: #f8f9f6;
+  --color-ink: #17211b;
+  --color-ink-soft: #46524a;
+  --color-ink-faint: #7a857d;
+  --color-line: #d2d7cf;
+  --color-hole: #bec5bb;
+  --color-shop: #24503a;
+  --color-shop-deep: #173623;
+  --color-moss: #dce7de;
+  --color-tag: #f2c44a;
+  --color-tag-soft: #fbecb8;
+  --color-brick: #b4402a;
+  --color-brick-soft: #f4dbd3;
+
+  --font-display: var(--font-big-shoulders), ui-sans-serif, system-ui, sans-serif;
+  --font-stencil: var(--font-big-shoulders-stencil), var(--font-big-shoulders), sans-serif;
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+
+  --radius-tag: 10px;
+  --ease-swing: cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+@layer base {
+  html {
+    background: var(--color-board);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: var(--color-tag);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-shop);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+}
+
+/* Perforated hardboard. Used sparingly: hero board and page mastheads. */
+.pegboard {
+  background-color: var(--color-board);
+  background-image: radial-gradient(circle, var(--color-hole) 2.1px, transparent 2.6px);
+  background-size: 22px 22px;
+  background-position: 11px 11px;
+}
+
+/*
+ * A tool tag: chamfered top corners and a punched hole, like the manila tags
+ * tied to tools in a lending library. Two layers so the outline follows the
+ * chamfer (borders don't survive clip-path).
+ */
+.tag {
+  --tag-edge: var(--color-line);
+  --tag-fill: var(--color-panel);
+  position: relative;
+  padding: 1px;
+  background: var(--tag-edge);
+  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%, 0 16px);
+  border-radius: 0 0 var(--radius-tag) var(--radius-tag);
+}
+.tag > .tag-body {
+  position: relative;
+  height: 100%;
+  background: var(--tag-fill);
+  clip-path: polygon(15.5px 0, calc(100% - 15.5px) 0, 100% 15.5px, 100% 100%, 0 100%, 0 15.5px);
+  border-radius: 0 0 calc(var(--radius-tag) - 1px) calc(var(--radius-tag) - 1px);
+}
+.tag > .tag-body::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  width: 11px;
+  height: 11px;
+  margin-left: -5.5px;
+  border-radius: 999px;
+  background: var(--color-board);
+  box-shadow: inset 0 0 0 1.5px var(--tag-edge);
+}
+/* The shadow of a tool that's out: just its outline left on the board. */
+.tag-shadow {
+  border: 1.5px dashed var(--color-hole);
+  border-radius: 0 0 var(--radius-tag) var(--radius-tag);
+  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%, 0 16px);
+}
+
+.swing {
+  transform-origin: 50% 14px;
+  transition: transform 0.5s var(--ease-swing);
+}
+.swing:hover,
+.swing:focus-within {
+  transform: rotate(-2.5deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .swing,
+  .swing:hover,
+  .swing:focus-within {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* Rubber-stamp dates. */
+.stamp {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Date picker skin (react-day-picker), mapped onto our tokens. */
+.rdp-root {
+  --rdp-accent-color: var(--color-shop);
+  --rdp-accent-background-color: var(--color-moss);
+  --rdp-range_middle-background-color: var(--color-moss);
+  --rdp-range_middle-color: var(--color-ink);
+  --rdp-day-height: 38px;
+  --rdp-day-width: 38px;
+  --rdp-day_button-height: 36px;
+  --rdp-day_button-width: 36px;
+  --rdp-selected-border: 2px solid var(--color-shop);
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+}
+.rdp-root .rdp-day.booked {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--color-brick-soft) 0 4px,
+    transparent 4px 8px
+  );
+  color: var(--color-ink-faint);
+  text-decoration: line-through;
+}
+.rdp-root .rdp-disabled:not(.booked) {
+  opacity: 0.35;
+}

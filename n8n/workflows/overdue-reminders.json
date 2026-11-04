@@ -1,0 +1,700 @@
+{
+  "id": "LendLoopOverdue1",
+  "name": "LendLoop · Overdue reminders (daily)",
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "id": "731d30d7-49eb-470d-8652-909550d7fe29",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -420
+      ],
+      "parameters": {
+        "content": "## Overdue reminders\nDaily at 09:00 (missed runs are **coalesced** and run when n8n comes back), or on demand from the LendLoop admin control room.\n\n1. **Claim**: Convex *leases* today's overdue reminders to this execution — concurrent runs can't double-send.\n2. Per reminder: dedupe (`key#attempt`) → email → signed write-back (`sent` / `failed`). Idempotent on `reminder:<loan>:<date>`.\n3. **Always** post a run summary — Convex uses it as a dead-man's switch and alerts if a day is missed.\n4. Any failed reminder fails the execution → error workflow → alert in the app.",
+        "width": 560,
+        "height": 260,
+        "color": 5
+      }
+    },
+    {
+      "id": "5cf42ea3-d10f-4b21-8d5a-e92aef8b84b1",
+      "name": "Every day at 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        },
+        "misfirePolicy": "coalesce"
+      }
+    },
+    {
+      "id": "70b5ae68-4631-406c-874d-4b70f24ad2f9",
+      "name": "Run-now webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        220
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop-overdue-run",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "webhookId": "bacb9c0e-d637-418a-8774-bbb12f4b9e8d",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "LendLoopHookAuth",
+          "name": "LendLoop webhook token"
+        }
+      }
+    },
+    {
+      "id": "c3308ade-a890-4448-8f6d-03e7bec41a19",
+      "name": "Verify run request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        220
+      ],
+      "parameters": {
+        "jsCode": "// ── LendLoop signature v1 (shared prelude, injected by n8n/src/build.ts) ──\n// Mirrors convex/lib/signing.ts exactly; tests/n8n-code.test.ts proves the\n// two implementations agree. Keys come from env vars, never from this file.\nconst crypto = require('crypto');\nconst MAX_SKEW_SECONDS = 300;\nfunction parseKeyring(raw) {\n  if (!raw) throw new Error('Signing keyring env var is not set');\n  return String(raw).split(',').map((entry) => {\n    const i = entry.indexOf(':');\n    return { kid: entry.slice(0, i).trim(), secret: entry.slice(i + 1).trim() };\n  });\n}\nfunction signingString(t, audience, body) {\n  return 'lendloop-v1\\n' + t + '\\n' + audience + '\\n' + body;\n}\nfunction hmacHex(secret, message) {\n  return crypto.createHmac('sha256', secret).update(message, 'utf8').digest('hex');\n}\nfunction sign(keyringRaw, audience, body) {\n  const key = parseKeyring(keyringRaw)[0];\n  const t = Math.floor(Date.now() / 1000);\n  return 't=' + t + ',kid=' + key.kid + ',v1=' + hmacHex(key.secret, signingString(t, audience, body));\n}\nfunction verify(header, keyringRaw, audience, body) {\n  if (!header) return { ok: false, reason: 'missing' };\n  const parts = {};\n  for (const piece of String(header).split(',')) {\n    const i = piece.indexOf('=');\n    if (i <= 0) return { ok: false, reason: 'malformed' };\n    parts[piece.slice(0, i).trim()] = piece.slice(i + 1).trim();\n  }\n  const t = Number(parts.t);\n  if (!Number.isInteger(t) || !parts.kid || !/^[0-9a-f]{64}$/.test(parts.v1 || '')) {\n    return { ok: false, reason: 'malformed' };\n  }\n  if (Math.abs(Math.floor(Date.now() / 1000) - t) > MAX_SKEW_SECONDS) return { ok: false, reason: 'stale' };\n  const key = parseKeyring(keyringRaw).find((k) => k.kid === parts.kid);\n  if (!key) return { ok: false, reason: 'unknown_key' };\n  const expected = Buffer.from(hmacHex(key.secret, signingString(t, audience, body)), 'hex');\n  const given = Buffer.from(parts.v1, 'hex');\n  if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) {\n    return { ok: false, reason: 'bad_signature' };\n  }\n  return { ok: true, kid: key.kid };\n}\nfunction maskEmail(email) {\n  if (!email) return null;\n  const [local, domain] = String(email).split('@');\n  return (local || '').slice(0, 1) + '••••@' + (domain || '');\n}\n// ── end prelude ──\n\n// \"Run now\" trigger from the LendLoop admin control room. Same verification\n// as every other inbound call: raw-body HMAC, audience-bound, time-boxed.\nconst headers = $input.first().json.headers || {};\nlet raw;\ntry {\n  raw = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');\n} catch (e) {\n  return [{ json: { valid: false, reason: 'no_raw_body' } }];\n}\nconst result = verify(headers['x-lendloop-signature'], $env.LENDLOOP_EVENTS_SIGNING_KEYS, 'n8n:overdue-run', raw);\nif (!result.ok) console.warn(JSON.stringify({ level: 'warn', msg: 'rejected run request', reason: result.reason }));\nreturn [{ json: { valid: result.ok, reason: result.ok ? null : result.reason, trigger: 'manual' } }];\n"
+      }
+    },
+    {
+      "id": "392dbf8f-0207-419f-8d98-19ee126e3bd3",
+      "name": "Run request valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        220
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3d637a7b-314c-47f2-8e95-ceeb35308d64",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "f5cf30c8-cf2b-44eb-85f9-b0e84d88b165",
+      "name": "Run accepted (202)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        660,
+        160
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\"accepted\":true}",
+        "options": {
+          "responseCode": 202
+        }
+      }
+    },
+    {
+      "id": "87a1caea-b77a-4c18-82aa-fc31c487a8fc",
+      "name": "Run rejected (401)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        660,
+        320
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\"error\":\"invalid_signature\"}",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    },
+    {
+      "id": "24f9d770-da3a-45b0-8bce-2e80e20e3d0f",
+      "name": "Sign claim",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// ── LendLoop signature v1 (shared prelude, injected by n8n/src/build.ts) ──\n// Mirrors convex/lib/signing.ts exactly; tests/n8n-code.test.ts proves the\n// two implementations agree. Keys come from env vars, never from this file.\nconst crypto = require('crypto');\nconst MAX_SKEW_SECONDS = 300;\nfunction parseKeyring(raw) {\n  if (!raw) throw new Error('Signing keyring env var is not set');\n  return String(raw).split(',').map((entry) => {\n    const i = entry.indexOf(':');\n    return { kid: entry.slice(0, i).trim(), secret: entry.slice(i + 1).trim() };\n  });\n}\nfunction signingString(t, audience, body) {\n  return 'lendloop-v1\\n' + t + '\\n' + audience + '\\n' + body;\n}\nfunction hmacHex(secret, message) {\n  return crypto.createHmac('sha256', secret).update(message, 'utf8').digest('hex');\n}\nfunction sign(keyringRaw, audience, body) {\n  const key = parseKeyring(keyringRaw)[0];\n  const t = Math.floor(Date.now() / 1000);\n  return 't=' + t + ',kid=' + key.kid + ',v1=' + hmacHex(key.secret, signingString(t, audience, body));\n}\nfunction verify(header, keyringRaw, audience, body) {\n  if (!header) return { ok: false, reason: 'missing' };\n  const parts = {};\n  for (const piece of String(header).split(',')) {\n    const i = piece.indexOf('=');\n    if (i <= 0) return { ok: false, reason: 'malformed' };\n    parts[piece.slice(0, i).trim()] = piece.slice(i + 1).trim();\n  }\n  const t = Number(parts.t);\n  if (!Number.isInteger(t) || !parts.kid || !/^[0-9a-f]{64}$/.test(parts.v1 || '')) {\n    return { ok: false, reason: 'malformed' };\n  }\n  if (Math.abs(Math.floor(Date.now() / 1000) - t) > MAX_SKEW_SECONDS) return { ok: false, reason: 'stale' };\n  const key = parseKeyring(keyringRaw).find((k) => k.kid === parts.kid);\n  if (!key) return { ok: false, reason: 'unknown_key' };\n  const expected = Buffer.from(hmacHex(key.secret, signingString(t, audience, body)), 'hex');\n  const given = Buffer.from(parts.v1, 'hex');\n  if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) {\n    return { ok: false, reason: 'bad_signature' };\n  }\n  return { ok: true, kid: key.kid };\n}\nfunction maskEmail(email) {\n  if (!email) return null;\n  const [local, domain] = String(email).split('@');\n  return (local || '').slice(0, 1) + '••••@' + (domain || '');\n}\n// ── end prelude ──\n\n// Ask Convex to lease today's overdue reminders to *this* execution.\n// runId = execution id, so a retried claim returns the same lease set.\nconst body = JSON.stringify({ runId: String($execution.id) });\nreturn [{\n  json: {\n    body,\n    signature: sign($env.LENDLOOP_CALLBACK_SIGNING_KEYS, 'convex:overdue-claim', body),\n    startedAt: Date.now(),\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "4cfa7025-88df-4048-8437-14f0560dfd0d",
+      "name": "Claim overdue loans",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LENDLOOP_CONVEX_SITE_URL }}/integrations/n8n/overdue/claim",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lendloop-signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "1ff320ff-793e-4a2f-8ae6-de4d6e163829",
+      "name": "One item per reminder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        -120
+      ],
+      "parameters": {
+        "jsCode": "// One item per leased reminder. dedupeKey includes the attempt number: the\n// next node drops anything this n8n instance already processed (e.g. an\n// operator re-running an old execution), while a fresh lease for a reminder\n// that previously *failed* gets a new attempt number and goes through.\nconst res = $input.first().json;\nconst items = Array.isArray(res.items) ? res.items : [];\nreturn items.map((r) => ({ json: { ...r, dedupeKey: r.idempotencyKey + '#' + r.attempt } }));\n"
+      }
+    },
+    {
+      "id": "14d240d1-85aa-4090-861b-d650786efa3d",
+      "name": "Skip already-processed",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        -120
+      ],
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ $json.dedupeKey }}",
+        "options": {
+          "scope": "workflow",
+          "historySize": 10000
+        }
+      }
+    },
+    {
+      "id": "809bbc15-9d80-42ac-8221-968ab31b4ed8",
+      "name": "Compose reminder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        -120
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Friendly, specific, minimal: first name, tool, how late, link back.\nconst r = $json;\nconst esc = (s) => String(s == null ? '' : s).replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst line = (s) => String(s == null ? '' : s).replace(/[\\r\\n]+/g, ' ').trim().slice(0, 140);\nconst days = r.daysOverdue === 1 ? '1 day' : r.daysOverdue + ' days';\nconst url = /^https?:\\/\\//.test(String(r.loanUrl)) ? r.loanUrl : ($env.LENDLOOP_APP_URL || '#');\nconst html =\n  '<div style=\"font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;background:#f6f4ef;padding:32px\">' +\n  '<div style=\"max-width:520px;margin:0 auto;background:#fff;border-radius:16px;padding:32px;border:1px solid #e7e2d8\">' +\n  '<div style=\"font-weight:700;font-size:18px;color:#1f3d2b;margin-bottom:24px\">↻ LendLoop</div>' +\n  '<h1 style=\"font-size:22px;margin:0 0 12px;color:#14211a\">A friendly nudge</h1>' +\n  '<p style=\"font-size:15px;line-height:1.6;color:#3b4a40\">Hi ' + esc(r.borrower.firstName) + ',</p>' +\n  '<p style=\"font-size:15px;line-height:1.6;color:#3b4a40\">The <b>' + esc(r.tool.name) + '</b> you borrowed was due back on <b>' + esc(r.dueDate) + '</b> (' + esc(days) + ' ago). Please return it, or message the lender in the app if you need a little longer.</p>' +\n  '<a href=\"' + esc(url) + '\" style=\"display:inline-block;background:#1f3d2b;color:#fff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:600;margin-top:12px\">Open the loan</a>' +\n  '</div></div>';\nreturn {\n  json: {\n    idempotencyKey: r.idempotencyKey,\n    channel: r.borrower.email ? 'email' : 'log',\n    to: r.borrower.email,\n    subject: line('Reminder: the ' + r.tool.name + ' is ' + days + ' overdue'),\n    text: 'Hi ' + r.borrower.firstName + ',\\n\\nThe ' + r.tool.name + ' you borrowed was due back on ' + r.dueDate + ' (' + days + ' ago). Please return it soon.\\n\\n' + url + '\\n\\n— LendLoop',\n    html,\n  },\n};\n"
+      }
+    },
+    {
+      "id": "f4d847c5-c022-4108-8a44-c449946f44a8",
+      "name": "Borrower has email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1980,
+        -120
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7a91a582-d282-4cda-895f-1534f8f7a79d",
+              "leftValue": "={{ $json.channel === 'email' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "bccae168-db7b-4733-82e4-78ef39cf6734",
+      "name": "Email reminder",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2200,
+        -220
+      ],
+      "parameters": {
+        "fromEmail": "={{ $env.LENDLOOP_MAIL_FROM || 'LendLoop <no-reply@lendloop.local>' }}",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "both",
+        "text": "={{ $json.text }}",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "LendLoopSmtpCred",
+          "name": "LendLoop SMTP"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "bc7fc7fd-98cc-494f-8e8f-4384c92ae365",
+      "name": "Log mock reminder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        -20
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "console.log(JSON.stringify({ level: 'info', msg: 'mock overdue reminder', idempotencyKey: $json.idempotencyKey, subject: $json.subject }));\nreturn { json: { ...$json, channel: 'log' } };\n"
+      }
+    },
+    {
+      "id": "92e5b871-8385-48ac-8446-9cbe6aca744f",
+      "name": "Mark sent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        -260
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const r = $('Compose reminder').item.json;\nreturn { json: { idempotencyKey: r.idempotencyKey, status: 'sent', channel: r.channel } };\n"
+      }
+    },
+    {
+      "id": "45089d70-66b6-4779-85b3-dbb590172d5a",
+      "name": "Mark failed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        -140
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// The email node exhausted its retries. Record the failure against this\n// reminder (visible on the loan in the app) instead of failing silently.\nconst r = $('Compose reminder').item.json;\nconst err = $json.error && ($json.error.message || $json.error.description);\nreturn { json: { idempotencyKey: r.idempotencyKey, status: 'failed', channel: r.channel, error: String(err || 'Email delivery failed').slice(0, 300) } };\n"
+      }
+    },
+    {
+      "id": "b3439fce-e15e-4103-8429-4cf01676d08a",
+      "name": "Sign write-back",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        -120
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// ── LendLoop signature v1 (shared prelude, injected by n8n/src/build.ts) ──\n// Mirrors convex/lib/signing.ts exactly; tests/n8n-code.test.ts proves the\n// two implementations agree. Keys come from env vars, never from this file.\nconst crypto = require('crypto');\nconst MAX_SKEW_SECONDS = 300;\nfunction parseKeyring(raw) {\n  if (!raw) throw new Error('Signing keyring env var is not set');\n  return String(raw).split(',').map((entry) => {\n    const i = entry.indexOf(':');\n    return { kid: entry.slice(0, i).trim(), secret: entry.slice(i + 1).trim() };\n  });\n}\nfunction signingString(t, audience, body) {\n  return 'lendloop-v1\\n' + t + '\\n' + audience + '\\n' + body;\n}\nfunction hmacHex(secret, message) {\n  return crypto.createHmac('sha256', secret).update(message, 'utf8').digest('hex');\n}\nfunction sign(keyringRaw, audience, body) {\n  const key = parseKeyring(keyringRaw)[0];\n  const t = Math.floor(Date.now() / 1000);\n  return 't=' + t + ',kid=' + key.kid + ',v1=' + hmacHex(key.secret, signingString(t, audience, body));\n}\nfunction verify(header, keyringRaw, audience, body) {\n  if (!header) return { ok: false, reason: 'missing' };\n  const parts = {};\n  for (const piece of String(header).split(',')) {\n    const i = piece.indexOf('=');\n    if (i <= 0) return { ok: false, reason: 'malformed' };\n    parts[piece.slice(0, i).trim()] = piece.slice(i + 1).trim();\n  }\n  const t = Number(parts.t);\n  if (!Number.isInteger(t) || !parts.kid || !/^[0-9a-f]{64}$/.test(parts.v1 || '')) {\n    return { ok: false, reason: 'malformed' };\n  }\n  if (Math.abs(Math.floor(Date.now() / 1000) - t) > MAX_SKEW_SECONDS) return { ok: false, reason: 'stale' };\n  const key = parseKeyring(keyringRaw).find((k) => k.kid === parts.kid);\n  if (!key) return { ok: false, reason: 'unknown_key' };\n  const expected = Buffer.from(hmacHex(key.secret, signingString(t, audience, body)), 'hex');\n  const given = Buffer.from(parts.v1, 'hex');\n  if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) {\n    return { ok: false, reason: 'bad_signature' };\n  }\n  return { ok: true, kid: key.kid };\n}\nfunction maskEmail(email) {\n  if (!email) return null;\n  const [local, domain] = String(email).split('@');\n  return (local || '').slice(0, 1) + '••••@' + (domain || '');\n}\n// ── end prelude ──\n\nconst payload = { ...$json, executionId: String($execution.id) };\nconst body = JSON.stringify(payload);\nreturn { json: { status: $json.status, body, signature: sign($env.LENDLOOP_CALLBACK_SIGNING_KEYS, 'convex:reminders', body) } };\n"
+      }
+    },
+    {
+      "id": "43bc08a6-f676-4bb2-8605-c2d577ef8ab5",
+      "name": "Write reminder status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2860,
+        -120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LENDLOOP_CONVEX_SITE_URL }}/integrations/n8n/reminders",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lendloop-signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "a3e63c31-ca48-4835-85bd-2ca0b42fa85f",
+      "name": "Summarize run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        160
+      ],
+      "parameters": {
+        "jsCode": "// ── LendLoop signature v1 (shared prelude, injected by n8n/src/build.ts) ──\n// Mirrors convex/lib/signing.ts exactly; tests/n8n-code.test.ts proves the\n// two implementations agree. Keys come from env vars, never from this file.\nconst crypto = require('crypto');\nconst MAX_SKEW_SECONDS = 300;\nfunction parseKeyring(raw) {\n  if (!raw) throw new Error('Signing keyring env var is not set');\n  return String(raw).split(',').map((entry) => {\n    const i = entry.indexOf(':');\n    return { kid: entry.slice(0, i).trim(), secret: entry.slice(i + 1).trim() };\n  });\n}\nfunction signingString(t, audience, body) {\n  return 'lendloop-v1\\n' + t + '\\n' + audience + '\\n' + body;\n}\nfunction hmacHex(secret, message) {\n  return crypto.createHmac('sha256', secret).update(message, 'utf8').digest('hex');\n}\nfunction sign(keyringRaw, audience, body) {\n  const key = parseKeyring(keyringRaw)[0];\n  const t = Math.floor(Date.now() / 1000);\n  return 't=' + t + ',kid=' + key.kid + ',v1=' + hmacHex(key.secret, signingString(t, audience, body));\n}\nfunction verify(header, keyringRaw, audience, body) {\n  if (!header) return { ok: false, reason: 'missing' };\n  const parts = {};\n  for (const piece of String(header).split(',')) {\n    const i = piece.indexOf('=');\n    if (i <= 0) return { ok: false, reason: 'malformed' };\n    parts[piece.slice(0, i).trim()] = piece.slice(i + 1).trim();\n  }\n  const t = Number(parts.t);\n  if (!Number.isInteger(t) || !parts.kid || !/^[0-9a-f]{64}$/.test(parts.v1 || '')) {\n    return { ok: false, reason: 'malformed' };\n  }\n  if (Math.abs(Math.floor(Date.now() / 1000) - t) > MAX_SKEW_SECONDS) return { ok: false, reason: 'stale' };\n  const key = parseKeyring(keyringRaw).find((k) => k.kid === parts.kid);\n  if (!key) return { ok: false, reason: 'unknown_key' };\n  const expected = Buffer.from(hmacHex(key.secret, signingString(t, audience, body)), 'hex');\n  const given = Buffer.from(parts.v1, 'hex');\n  if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) {\n    return { ok: false, reason: 'bad_signature' };\n  }\n  return { ok: true, kid: key.kid };\n}\nfunction maskEmail(email) {\n  if (!email) return null;\n  const [local, domain] = String(email).split('@');\n  return (local || '').slice(0, 1) + '••••@' + (domain || '');\n}\n// ── end prelude ──\n\n// Runs after the per-reminder branch has finished (executionOrder v1 runs\n// branches top to bottom). Always posts a run summary — even for \"0 overdue\"\n// — because Convex uses it as a dead-man's switch for this workflow.\nconst safeAll = (name) => {\n  try { return $(name).all(); } catch (e) { return []; }\n};\nconst claim = $('Claim overdue loans').first().json;\nconst settled = safeAll('Sign write-back').map((i) => i.json.status);\nconst summary = {\n  executionId: String($execution.id),\n  workflow: 'overdue-reminders',\n  startedAt: $('Sign claim').first().json.startedAt,\n  finishedAt: Date.now(),\n  claimed: Array.isArray(claim.items) ? claim.items.length : 0,\n  sent: settled.filter((s) => s === 'sent').length,\n  failed: settled.filter((s) => s === 'failed').length,\n};\nconst body = JSON.stringify(summary);\nreturn [{ json: { ...summary, body, signature: sign($env.LENDLOOP_CALLBACK_SIGNING_KEYS, 'convex:runs', body) } }];\n"
+      }
+    },
+    {
+      "id": "7cc14714-33f5-4acb-8b02-2ce78b40cbdc",
+      "name": "Report run to Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        160
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LENDLOOP_CONVEX_SITE_URL }}/integrations/n8n/runs",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lendloop-signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "54252642-6458-45f4-8c45-f536a2fba889",
+      "name": "Fail if any reminder failed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        160
+      ],
+      "parameters": {
+        "jsCode": "// Partial failure is still failure: mark the execution failed so the error\n// workflow fires and it shows up red in n8n — not just as a counter.\nconst s = $('Summarize run').first().json;\nif (s.failed > 0) throw new Error(s.failed + ' of ' + s.claimed + ' overdue reminder(s) failed to send');\nreturn [{ json: { ok: true, sent: s.sent } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Every day at 09:00": {
+      "main": [
+        [
+          {
+            "node": "Sign claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run-now webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify run request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify run request": {
+      "main": [
+        [
+          {
+            "node": "Run request valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run request valid?": {
+      "main": [
+        [
+          {
+            "node": "Run accepted (202)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Run rejected (401)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run accepted (202)": {
+      "main": [
+        [
+          {
+            "node": "Sign claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign claim": {
+      "main": [
+        [
+          {
+            "node": "Claim overdue loans",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim overdue loans": {
+      "main": [
+        [
+          {
+            "node": "One item per reminder",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Summarize run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per reminder": {
+      "main": [
+        [
+          {
+            "node": "Skip already-processed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip already-processed": {
+      "main": [
+        [
+          {
+            "node": "Compose reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose reminder": {
+      "main": [
+        [
+          {
+            "node": "Borrower has email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Borrower has email?": {
+      "main": [
+        [
+          {
+            "node": "Email reminder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log mock reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email reminder": {
+      "main": [
+        [
+          {
+            "node": "Mark sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log mock reminder": {
+      "main": [
+        [
+          {
+            "node": "Mark sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark sent": {
+      "main": [
+        [
+          {
+            "node": "Sign write-back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark failed": {
+      "main": [
+        [
+          {
+            "node": "Sign write-back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign write-back": {
+      "main": [
+        [
+          {
+            "node": "Write reminder status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize run": {
+      "main": [
+        [
+          {
+            "node": "Report run to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report run to Convex": {
+      "main": [
+        [
+          {
+            "node": "Fail if any reminder failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": true,
+    "saveExecutionProgress": false,
+    "executionTimeout": 300,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "LendLoopErrors01"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": [],
+  "versionId": "19cab2ee-42be-4e1c-853e-e9effd0d168b"
+}
