@@ -183,7 +183,7 @@ function RequestPanel({
         <CalendarRange size={18} className="text-shop" />
         <h2 className="font-display text-xl font-bold tracking-wide">Request to borrow</h2>
       </div>
-      <div className="px-3 pt-3 sm:px-5">
+      <div className="flex flex-col items-center px-3 pt-3 sm:px-5">
         <DayPicker
           mode="range"
           selected={range}
@@ -196,9 +196,8 @@ function RequestPanel({
           disabled={[{ before: today }, { after: lastBookable }, ...bookedMatchers]}
           modifiers={{ booked: bookedMatchers }}
           modifiersClassNames={{ booked: "booked" }}
-          className="mx-auto"
         />
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 pb-3 text-xs text-ink-faint">
+        <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-1 pb-3 text-xs text-ink-faint">
           <span className="inline-flex items-center gap-1.5">
             <span className="booked-swatch size-3 rounded-sm" aria-hidden /> Booked
           </span>

@@ -2,7 +2,8 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
-import { addDays, todayUtc } from "./lib/dates";
+import { approvedLoans } from "./lib/availability";
+import { addDays, rangesOverlap, todayUtc } from "./lib/dates";
 import type { Category, Condition } from "./lib/domain";
 
 /**
@@ -163,8 +164,19 @@ export const makeOverdue = internalMutation({
     const user = await ctx.db.query("users").withIndex("by_email", (q) => q.eq("email", borrower.toLowerCase())).unique();
     if (!user) throw new Error(`No user with email ${borrower}`);
     const tools = await ctx.db.query("tools").withIndex("by_status", (q) => q.eq("status", "active")).collect();
-    const tool = tools.find((t) => t.ownerId !== user._id);
-    if (!tool) throw new Error("No tool owned by someone else to borrow");
+    const today = todayUtc();
+    const window = { startDate: addDays(today, -(daysLate + 3)), endDate: addDays(today, -daysLate) };
+    let tool: Doc<"tools"> | undefined;
+    for (const t of tools) {
+      if (t.ownerId === user._id) continue;
+      // Respect the same no-double-booking rule the app enforces.
+      const booked = await approvedLoans(ctx, t._id);
+      if (!booked.some((l) => rangesOverlap(l, window))) {
+        tool = t;
+        break;
+      }
+    }
+    if (!tool) throw new Error("No tool owned by someone else is free for that window");
     const loanId = await addLoan(ctx, tool, user._id, -(daysLate + 3), -daysLate, "approved");
     return { loanId, tool: tool.name };
   },

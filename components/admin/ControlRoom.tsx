@@ -73,12 +73,12 @@ export function ControlRoom() {
       <Header data={data} now={now} />
       <Alerts alerts={data.alerts} />
       <SignalPath data={data} />
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
         <DeadLetters rows={data.deadLetters} />
         <Reminders data={data} />
       </div>
       <RecentDeliveries rows={data.recent} />
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
         <Failures rows={data.failures} />
         <div className="space-y-6">
           <Wiring config={data.config} />

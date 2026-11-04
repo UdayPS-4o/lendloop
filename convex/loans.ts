@@ -461,18 +461,21 @@ export const get = userQuery({
     const push = (item: Omit<typeof vTimelineItem.type, "traceId"> & { traceId?: string }) =>
       timeline.push({ ...item, traceId: item.traceId ?? null });
 
-    push({ at: loan._creationTime, kind: "status", title: "Request sent", detail: `${loan.startDate} → ${loan.endDate}`, tone: "neutral" });
+    const days = daysBetween(loan.startDate, loan.endDate) + 1;
+    // A decision can't precede the request it answers (clock skew, seeded data).
+    const after = (t: number) => Math.max(t, loan._creationTime + 1);
+    push({ at: loan._creationTime, kind: "status", title: "Request sent", detail: `For ${days} ${days === 1 ? "day" : "days"}`, tone: "neutral" });
     if (loan.decidedAt) {
       push({
-        at: loan.decidedAt,
+        at: after(loan.decidedAt),
         kind: "status",
         title: loan.status === "declined" ? "Declined" : "Approved",
         detail: loan.decisionNote ?? null,
         tone: loan.status === "declined" ? "warn" : "ok",
       });
     }
-    if (loan.cancelledAt) push({ at: loan.cancelledAt, kind: "status", title: "Cancelled", detail: loan.decisionNote ?? null, tone: "warn" });
-    if (loan.returnedAt) push({ at: loan.returnedAt, kind: "status", title: "Returned", detail: null, tone: "ok" });
+    if (loan.cancelledAt) push({ at: after(loan.cancelledAt), kind: "status", title: "Cancelled", detail: loan.decisionNote ?? null, tone: "warn" });
+    if (loan.returnedAt) push({ at: after(loan.returnedAt), kind: "status", title: "Returned", detail: null, tone: "ok" });
 
     const outbox = await ctx.db
       .query("outbox")
@@ -504,7 +507,9 @@ export const get = userQuery({
       }
     }
 
-    timeline.sort((a, b) => b.at - a.at);
+    // Newest first; for equal timestamps keep lifecycle order (later push = newer).
+    const order = new Map(timeline.map((item, i) => [item, i]));
+    timeline.sort((a, b) => b.at - a.at || order.get(b)! - order.get(a)!);
     return { loan: card, timeline };
   },
 });

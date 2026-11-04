@@ -41,7 +41,7 @@ function Peg({ muted }: { muted?: boolean }) {
   return (
     <span
       className={cn(
-        "absolute left-1/2 top-[13px] z-10 size-[7px] -translate-x-1/2 rounded-full",
+        "absolute left-1/2 top-[24px] z-10 size-[7px] -translate-x-1/2 rounded-full",
         muted ? "bg-hole" : "bg-ink-soft shadow-[0_1px_0_rgba(255,255,255,0.6)]",
       )}
       aria-hidden
