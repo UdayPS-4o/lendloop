@@ -181,7 +181,7 @@
   "settings": {
     "executionOrder": "v1",
     "saveDataErrorExecution": "all",
-    "saveDataSuccessExecution": "all",
+    "saveDataSuccessExecution": "none",
     "callerPolicy": "workflowsFromSameOwner"
   },
   "pinData": {},
@@ -189,5 +189,5 @@
     "templateCredsSetupCompleted": true
   },
   "tags": [],
-  "versionId": "e2892eab-8879-454b-8413-d522ce8ee65b"
+  "versionId": "a0d9b955-fd2d-47c2-8402-69fba622f678"
 }

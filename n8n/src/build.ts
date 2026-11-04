@@ -352,7 +352,9 @@ function errorWorkflow() {
   const wf = new Workflow(WORKFLOW_IDS.errors, "LendLoop · Error handler", {
     executionOrder: "v1",
     saveDataErrorExecution: "all",
-    saveDataSuccessExecution: "all",
+    // Its input is the raw error payload, which can echo recipient emails.
+    // The scrubbed report lives in Convex; don't keep a second, unscrubbed copy.
+    saveDataSuccessExecution: "none",
     callerPolicy: "workflowsFromSameOwner",
   });
   wf.note(
