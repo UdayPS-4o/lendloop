@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "dev:next": "next dev",
-    "typecheck": "tsc --noEmit && tsc -p convex --noEmit",
+    "typecheck": "next typegen && tsc --noEmit && tsc -p convex --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "n8n:build": "tsx n8n/src/build.ts",
