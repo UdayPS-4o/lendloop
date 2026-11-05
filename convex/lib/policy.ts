@@ -21,6 +21,7 @@ export type ToolRef = { ownerId: string; status: "active" | "removed" };
 export type LoanRef = { ownerId: string; borrowerId: string; status: LoanStatus };
 
 const isAdmin = (a: Actor) => a.role === "admin";
+const isParticipant = (a: Actor, l: LoanRef) => l.ownerId === a.id || l.borrowerId === a.id;
 
 export const policy = {
   // --- listings -----------------------------------------------------------
@@ -36,6 +37,22 @@ export const policy = {
   cancelLoan: (a: Actor, l: LoanRef) => l.borrowerId === a.id,
   viewLoan: (a: Actor, l: LoanRef) =>
     l.ownerId === a.id || l.borrowerId === a.id || isAdmin(a),
+  // The thread is private to the two people on the loan: admins can't read it.
+  readMessages: (a: Actor, l: LoanRef) => isParticipant(a, l),
+  sendMessage: (a: Actor, l: LoanRef) =>
+    isParticipant(a, l) && (l.status === "pending" || l.status === "approved"),
+  // Pickup address/instructions: the owner, and a borrower once approved.
+  viewPickupNote: (a: Actor, l: LoanRef) =>
+    l.ownerId === a.id || (l.borrowerId === a.id && l.status === "approved"),
+
+  // --- community ----------------------------------------------------------
+  report: (a: Actor, targetOwnerId: string) => targetOwnerId !== a.id,
+  reviewMembers: (a: Actor) => isAdmin(a),
+  // Admins can't suspend themselves or other admins (that takes a deploy key).
+  suspendMember: (a: Actor, target: { id: string; role: Role }) =>
+    isAdmin(a) && target.id !== a.id && target.role !== "admin",
+  configureCommunity: (a: Actor) => isAdmin(a),
+  handleReports: (a: Actor) => isAdmin(a),
 
   // --- administration -----------------------------------------------------
   viewAllLoans: (a: Actor) => isAdmin(a),

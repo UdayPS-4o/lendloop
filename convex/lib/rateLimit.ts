@@ -5,9 +5,15 @@ import { appError } from "./errors";
  * Fixed-window rate limiter backed by a table. Convex mutations are
  * serializable, so the read-check-write below is race-free.
  */
+const HOUR = 60 * 60 * 1000;
 export const RATE_LIMITS = {
-  createTool: { max: 10, windowMs: 60 * 60 * 1000 },
-  requestLoan: { max: 15, windowMs: 60 * 60 * 1000 },
+  createTool: { max: 10, windowMs: HOUR },
+  requestLoan: { max: 15, windowMs: HOUR },
+  sendMessage: { max: 40, windowMs: HOUR },
+  uploadPhoto: { max: 30, windowMs: HOUR },
+  report: { max: 10, windowMs: 24 * HOUR },
+  joinAttempt: { max: 10, windowMs: HOUR },
+  exportData: { max: 5, windowMs: HOUR },
 } as const;
 
 export async function enforceRateLimit(

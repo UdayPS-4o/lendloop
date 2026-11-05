@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
 import { raiseAlert, resolveAlert } from "./lib/alerts";
-import { daysBetween, todayUtc } from "./lib/dates";
+import { daysBetween, localToday } from "./lib/dates";
 import { firstName } from "./lib/people";
 
 /**
@@ -35,7 +35,7 @@ export const claimOverdue = internalMutation({
   args: { runId: v.string() },
   handler: async (ctx, { runId }) => {
     const now = Date.now();
-    const asOf = todayUtc(now);
+    const asOf = localToday(now);
     const appUrl = (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
     const overdue = await ctx.db
       .query("loans")
@@ -91,7 +91,8 @@ export const claimOverdue = internalMutation({
         loanUrl: `${appUrl}/loans/${loan._id}`,
       });
     }
-    return { asOf, runId, leaseExpiresAt: now + REMINDER_LEASE_MS, skipped, items };
+    const community = await ctx.db.query("community").first();
+    return { asOf, runId, leaseExpiresAt: now + REMINDER_LEASE_MS, skipped, community: { name: community?.name ?? "LendLoop" }, items };
   },
 });
 

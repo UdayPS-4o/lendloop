@@ -1,7 +1,7 @@
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import type { OutboxEventType } from "./domain";
+import { NOTIFY_DEFAULTS, type NotifyPrefs, type OutboxEventType } from "./domain";
 import { firstName } from "./people";
 
 /**
@@ -11,22 +11,41 @@ import { firstName } from "./people";
  * row and the scheduled delivery commit atomically with the state change:
  * no "loan approved but notification lost", no "notification for a change
  * that rolled back". Delivery itself happens in convex/outbox.ts.
+ *
+ * Respects the recipient's notification preferences and never emails someone
+ * who isn't an active member (suspended, left, or still applying).
  */
-export async function emitLoanEvent(
+
+/** Which preference switch controls each event. Membership events always go out. */
+const PREF_FOR: Record<OutboxEventType, keyof NotifyPrefs | null> = {
+  "loan.requested": "requests",
+  "loan.cancelled": "requests",
+  "loan.approved": "updates",
+  "loan.declined": "updates",
+  "loan.returned": "updates",
+  "loan.message": "messages",
+  "member.requested": null,
+  "member.approved": null,
+};
+
+export function wantsEmail(recipient: Doc<"users">, type: OutboxEventType): boolean {
+  if (type === "member.approved") return true; // the applicant isn't active yet
+  if ((recipient.status ?? "active") !== "active") return false;
+  const pref = PREF_FOR[type];
+  return pref === null ? true : (recipient.notify ?? NOTIFY_DEFAULTS)[pref];
+}
+
+async function enqueue(
   ctx: MutationCtx,
-  args: {
-    type: OutboxEventType;
-    loan: Doc<"loans">;
-    recipientId: Id<"users">;
-    actorId?: Id<"users">;
-  },
+  args: { type: OutboxEventType; loanId?: Id<"loans">; recipientId: Id<"users">; actorId?: Id<"users"> },
 ) {
-  const eventId = crypto.randomUUID();
+  const recipient = await ctx.db.get(args.recipientId);
+  if (!recipient || !wantsEmail(recipient, args.type)) return null;
   const outboxId = await ctx.db.insert("outbox", {
-    eventId,
+    eventId: crypto.randomUUID(),
     traceId: randomHex(16),
     type: args.type,
-    loanId: args.loan._id,
+    loanId: args.loanId,
     recipientId: args.recipientId,
     actorId: args.actorId,
     status: "pending",
@@ -37,6 +56,25 @@ export async function emitLoanEvent(
   return outboxId;
 }
 
+export async function emitLoanEvent(
+  ctx: MutationCtx,
+  args: {
+    type: OutboxEventType;
+    loan: Doc<"loans">;
+    recipientId: Id<"users">;
+    actorId?: Id<"users">;
+  },
+) {
+  return enqueue(ctx, { type: args.type, loanId: args.loan._id, recipientId: args.recipientId, actorId: args.actorId });
+}
+
+export async function emitMemberEvent(
+  ctx: MutationCtx,
+  args: { type: "member.requested" | "member.approved"; recipientId: Id<"users">; actorId?: Id<"users"> },
+) {
+  return enqueue(ctx, args);
+}
+
 function randomHex(bytes: number) {
   const buf = new Uint8Array(bytes);
   crypto.getRandomValues(buf);
@@ -44,14 +82,14 @@ function randomHex(bytes: number) {
 }
 
 /**
- * The *entire* contract between LendLoop and n8n for loan notifications.
+ * The *entire* contract between LendLoop and n8n for notifications.
  *
  * Data minimisation rules:
  * - Only the recipient's first name and email. Never the counterparty's
  *   contact details, never phone numbers, never surnames.
- * - No free text (request messages, decline notes). Notifications are
- *   *pointers, not copies*: the email says what happened and links back into
- *   the app, where the details sit behind authentication.
+ * - No free text (request messages, decline notes, thread messages).
+ *   Notifications are *pointers, not copies*: the email says what happened and
+ *   links back into the app, where the details sit behind authentication.
  * - Built at send time from ids stored in the outbox, so PII is not duplicated
  *   into the outbox table and a user deleted before delivery is not contacted.
  */
@@ -61,10 +99,14 @@ export type LoanEventPayload = {
   type: OutboxEventType;
   occurredAt: string;
   traceId: string;
+  community: { name: string };
   recipient: { firstName: string; email: string | null };
   actor: { firstName: string } | null;
-  tool: { name: string };
-  loan: { id: string; startDate: string; endDate: string; url: string };
+  /** null for membership events. */
+  tool: { name: string } | null;
+  loan: { id: string; startDate: string; endDate: string; url: string } | null;
+  /** Where the email's button goes. Always inside the app. */
+  url: string;
 };
 
 export async function buildLoanEventPayload(
@@ -72,25 +114,35 @@ export async function buildLoanEventPayload(
   row: Doc<"outbox">,
   appUrl: string,
 ): Promise<LoanEventPayload | null> {
-  const loan = await ctx.db.get(row.loanId);
   const recipient = await ctx.db.get(row.recipientId);
-  if (!loan || !recipient) return null;
-  const tool = await ctx.db.get(loan.toolId);
+  if (!recipient || !wantsEmail(recipient, row.type)) return null;
+  const base = appUrl.replace(/\/$/, "");
+  const community = await ctx.db.query("community").first();
   const actor = row.actorId ? await ctx.db.get(row.actorId) : null;
+  let tool: LoanEventPayload["tool"] = null;
+  let loan: LoanEventPayload["loan"] = null;
+  let url = `${base}/board`;
+  if (row.loanId) {
+    const doc = await ctx.db.get(row.loanId);
+    if (!doc) return null;
+    const t = await ctx.db.get(doc.toolId);
+    tool = { name: t?.name ?? "a tool" };
+    url = `${base}/loans/${doc._id}`;
+    loan = { id: doc._id, startDate: doc.startDate, endDate: doc.endDate, url };
+  } else if (row.type === "member.requested") {
+    url = `${base}/admin/people`;
+  }
   return {
     version: 1,
     eventId: row.eventId,
     type: row.type,
     occurredAt: new Date(row._creationTime).toISOString(),
     traceId: row.traceId,
+    community: { name: community?.name ?? "LendLoop" },
     recipient: { firstName: firstName(recipient), email: recipient.email ?? null },
     actor: actor ? { firstName: firstName(actor) } : null,
-    tool: { name: tool?.name ?? "a tool" },
-    loan: {
-      id: loan._id,
-      startDate: loan.startDate,
-      endDate: loan.endDate,
-      url: `${appUrl.replace(/\/$/, "")}/loans/${loan._id}`,
-    },
+    tool,
+    loan,
+    url,
   };
 }

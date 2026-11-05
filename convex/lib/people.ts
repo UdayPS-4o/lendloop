@@ -4,8 +4,9 @@ import type { Doc } from "../_generated/dataModel";
  * How users appear to *other* users. Neighbours see "Priya S." and a
  * Trusted Lender badge — never an email address or full surname.
  */
-export function publicName(user: Pick<Doc<"users">, "name"> | null | undefined): string {
+export function publicName(user: (Pick<Doc<"users">, "name"> & { status?: Doc<"users">["status"] }) | null | undefined): string {
   if (!user) return "A neighbour";
+  if (user.status === "left") return "Former neighbour";
   const parts = user.name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "A neighbour";
   const first = parts[0];

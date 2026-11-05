@@ -20,7 +20,8 @@ import { AUDIENCES, parseKeyring, SIGNATURE_HEADER, signRequest } from "./lib/si
  * (every attempt recorded).
  */
 
-export const MAX_ATTEMPTS = 6;
+// ~5s, 10s, 20s … capped at 15 min: roughly 20–35 minutes of retrying before a dead letter.
+export const MAX_ATTEMPTS = 10;
 const LEASE_MS = 60_000;
 const REQUEST_TIMEOUT_MS = 10_000;
 const RETRYABLE_4XX = new Set([408, 409, 425, 429]);
@@ -47,7 +48,8 @@ export const claim = internalMutation({
 
     const payload = await buildLoanEventPayload(ctx, row, process.env.APP_URL ?? "http://localhost:3000");
     if (!payload) {
-      await ctx.db.patch(outboxId, { status: "dead", lastError: "Loan or recipient no longer exists" });
+      // The loan is gone, or the recipient opted out / left since this was queued.
+      await ctx.db.patch(outboxId, { status: "skipped", lastError: "Nothing to send (recipient opted out or record removed)" });
       return null;
     }
     await ctx.db.patch(outboxId, {

@@ -6,6 +6,8 @@
  *   npm run setup -- --rotate     # rotate signing keys with zero downtime (see below)
  *   npm run setup -- --dry-run    # show what would change, secrets masked
  *   npm run setup -- --n8n-url=https://n8n.example.com   # Convex cloud → public n8n
+ *   npm run setup -- --timezone=Europe/London            # the community's clock
+ *   npm run setup -- --admin-email=you@example.com       # who becomes the first admin
  *
  * Writes n8n/.env (git-ignored, mode 600) and sets the matching Convex
  * deployment env vars. Secrets are never printed and never written anywhere
@@ -81,6 +83,20 @@ if (!isLocalConvex && !args.has("n8n-url")) {
 }
 const appUrl = args.get("app-url") ?? "http://localhost:3000";
 
+const isTimeZone = (tz: string) => {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+};
+const adminEmails = args.get("admin-email")?.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+if (adminEmails?.some((e) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))) {
+  console.error("✗ --admin-email must be an email address (comma-separate several).");
+  process.exit(1);
+}
+
 // --- 2. Secrets: keep, generate or rotate ----------------------------------
 const existing = readEnvFile(N8N_ENV);
 const rotate = args.has("rotate") || args.has("drop-old-keys");
@@ -101,6 +117,19 @@ for (const key of ["LENDLOOP_EVENTS_SIGNING_KEYS", "LENDLOOP_CALLBACK_SIGNING_KE
 env.set("LENDLOOP_CONVEX_SITE_URL", convexSite);
 env.set("LENDLOOP_APP_URL", appUrl);
 
+// Timezone: --timezone, else what's already configured, else this machine's.
+const requestedTz = args.get("timezone");
+if (requestedTz && !isTimeZone(requestedTz)) {
+  console.error(`✗ "${requestedTz}" isn't an IANA timezone. Try e.g. Europe/London, Asia/Kolkata, America/New_York.`);
+  process.exit(1);
+}
+const configuredTz = existing.get("GENERIC_TIMEZONE");
+const timeZone =
+  requestedTz ??
+  (configuredTz && configuredTz !== "Etc/UTC" ? configuredTz : Intl.DateTimeFormat().resolvedOptions().timeZone || "Etc/UTC");
+env.set("GENERIC_TIMEZONE", timeZone);
+env.set("TZ", timeZone);
+
 // --- 3. Write n8n/.env -----------------------------------------------------
 const template = readFileSync(N8N_ENV_EXAMPLE, "utf8");
 const rendered = template.replace(/^([A-Z0-9_]+)=.*$/gm, (_m, k: string) => `${k}=${env.get(k) ?? ""}`);
@@ -114,6 +143,8 @@ const convexVars: [string, string][] = [
   ["N8N_EVENTS_SIGNING_KEYS", holdEventsKey ? previousEventsKeys! : env.get("LENDLOOP_EVENTS_SIGNING_KEYS")!],
   ["N8N_CALLBACK_SIGNING_KEYS", env.get("LENDLOOP_CALLBACK_SIGNING_KEYS")!],
   ["APP_URL", appUrl],
+  ["LENDLOOP_TIMEZONE", timeZone],
+  ...(adminEmails?.length ? ([["ADMIN_EMAILS", adminEmails.join(",")]] as [string, string][]) : []),
   ...(isLocalConvex ? ([["DEMO_MODE", "true"]] as [string, string][]) : []),
 ];
 const SECRET_VARS = new Set(["N8N_WEBHOOK_TOKEN", "N8N_EVENTS_SIGNING_KEYS", "N8N_CALLBACK_SIGNING_KEYS"]);
@@ -139,6 +170,11 @@ for (const [name, value] of convexVars) {
     process.exit(1);
   }
   console.log(`✓ Convex ${name} ${SECRET_VARS.has(name) ? "(secret)" : `= ${value}`}`);
+}
+
+const admins = spawnSync(CONVEX_CLI[0], [...CONVEX_CLI.slice(1), "env", "get", "ADMIN_EMAILS"], { cwd: ROOT, encoding: "utf8" });
+if (!admins.stdout?.trim()) {
+  console.warn("! No admin configured. The first admin is whoever signs in with a verified email listed here:\n    npm run setup -- --admin-email=you@example.com");
 }
 
 const issuer = spawnSync(CONVEX_CLI[0], [...CONVEX_CLI.slice(1), "env", "get", "CLERK_JWT_ISSUER_DOMAIN"], { cwd: ROOT, encoding: "utf8" });

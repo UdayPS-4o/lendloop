@@ -4,7 +4,7 @@ import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { audit, verifyChain } from "./lib/audit";
 import { chaosAllowed, getChaos } from "./lib/chaos";
-import { todayUtc } from "./lib/dates";
+import { localToday } from "./lib/dates";
 import { forbidden, invalid, notFound } from "./lib/errors";
 import { adminMutation, adminQuery, authorize } from "./lib/functions";
 import { N8N_PATHS, n8nUrl } from "./lib/n8n";
@@ -84,7 +84,7 @@ export const overview = adminQuery({
       };
     };
 
-    const today = todayUtc(now);
+    const today = localToday(now);
     const remindersRecent = await ctx.db.query("reminders").order("desc").take(20);
     const runs = await ctx.db
       .query("workflowRuns")

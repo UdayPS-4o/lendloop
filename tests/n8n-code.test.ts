@@ -39,10 +39,12 @@ const event = {
   type: "loan.requested",
   occurredAt: "2026-11-04T10:00:00.000Z",
   traceId: "0af7651916cd43dd8448eb211c80319c",
+  community: { name: "Elm Street Tool Library" },
   recipient: { firstName: "Alice", email: "alice@example.com" },
   actor: { firstName: "Bob" },
   tool: { name: "Cordless drill" },
   loan: { id: "jh7abc", startDate: "2026-11-12", endDate: "2026-11-14", url: "http://app.test/loans/jh7abc" },
+  url: "http://app.test/loans/jh7abc",
 };
 
 describe("Convex signs → n8n verifies", () => {
@@ -103,13 +105,16 @@ describe("email composition", () => {
       ...event,
       actor: { firstName: "Eve\r\nBcc: everyone@evil.test" },
       tool: { name: '<img src=x onerror="alert(1)">' },
+      community: { name: "<script>x</script>" },
       loan: { ...event.loan, url: "javascript:alert(1)" },
+      url: "javascript:alert(1)",
     };
     const out = await run("loan-event-notifications.json", "Compose notification", { json: { event: hostile } });
     expect(out.json.subject).not.toMatch(/[\r\n]/);
     expect(out.json.html).not.toContain("<img");
     expect(out.json.html).toContain("&lt;img");
     expect(out.json.html).not.toContain("javascript:");
+    expect(out.json.html).not.toContain("<script>");
     expect(out.json.text).toContain("http://app.test");
     expect(out.json.to).toBe("alice@example.com");
   });
@@ -118,5 +123,32 @@ describe("email composition", () => {
     const out = await run("loan-event-notifications.json", "Compose notification", { json: { event } });
     expect(out.json).toMatchObject({ eventId: event.eventId, channel: "email", to: "alice@example.com", subject: "Bob would like to borrow your Cordless drill" });
     expect(out.json.text).toContain("Ref 0af7651916cd43dd");
+    expect(out.json.text).toContain("http://app.test/settings");
+  });
+
+  it("covers every event Convex can send, including membership events without a loan", async () => {
+    const membership = { ...event, tool: null, loan: null, url: "http://app.test/admin/people" };
+    const cases: [string, object, RegExp][] = [
+      ["loan.message", event, /^Bob sent you a message about the Cordless drill$/],
+      ["member.requested", { ...membership, type: "member.requested" }, /^Bob asked to join Elm Street Tool Library$/],
+      ["member.approved", { ...membership, type: "member.approved", actor: null }, /^You're in: welcome to Elm Street Tool Library$/],
+    ];
+    for (const [type, e, subject] of cases) {
+      const out = await run("loan-event-notifications.json", "Compose notification", { json: { event: { ...e, type } } });
+      expect(out.json.subject).toMatch(subject);
+      expect(out.json.html).not.toContain("undefined");
+    }
+  });
+
+  it("accepts membership events, rejects loan events with no loan", async () => {
+    const verify = (payload: object) => {
+      const raw = JSON.stringify(payload);
+      const header = signRequest({ keyring: parseKeyring(EVENTS), audience: AUDIENCES.n8nLoanEvents, body: raw });
+      return run("loan-event-notifications.json", "Verify signature", { input: { headers: { [SIGNATURE_HEADER]: header } }, raw });
+    };
+    const [ok] = await verify({ ...event, type: "member.approved", tool: null, loan: null });
+    expect(ok.json.valid).toBe(true);
+    const [bad] = await verify({ ...event, type: "loan.approved", loan: null });
+    expect(bad.json).toMatchObject({ valid: false, reason: "invalid_payload" });
   });
 });

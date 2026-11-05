@@ -22,10 +22,12 @@ try {
 } catch (e) {
   return [{ json: { valid: false, reason: 'invalid_json' } }];
 }
-const KNOWN = ['loan.requested', 'loan.approved', 'loan.declined', 'loan.cancelled', 'loan.returned'];
+const LOAN = ['loan.requested', 'loan.approved', 'loan.declined', 'loan.cancelled', 'loan.returned', 'loan.message'];
+const MEMBER = ['member.requested', 'member.approved'];
 const wellFormed =
-  event && event.version === 1 && typeof event.eventId === 'string' && KNOWN.includes(event.type) &&
-  event.recipient && event.tool && event.loan && typeof event.loan.url === 'string';
+  event && event.version === 1 && typeof event.eventId === 'string' && event.recipient &&
+  typeof event.url === 'string' &&
+  (LOAN.includes(event.type) ? !!(event.tool && event.loan) : MEMBER.includes(event.type));
 if (!wellFormed) return [{ json: { valid: false, reason: 'invalid_payload' } }];
 
 return [{ json: { valid: true, eventId: event.eventId, event, keyId: result.kid } }];

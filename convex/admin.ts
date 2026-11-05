@@ -1,14 +1,14 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { audit } from "./lib/audit";
-import { todayUtc } from "./lib/dates";
+import { localToday } from "./lib/dates";
 import { LIMITS } from "./lib/domain";
 import { invalid, notFound } from "./lib/errors";
-import { adminMutation, adminQuery, authorize } from "./lib/functions";
+import { adminMutation, adminQuery, authorize, memberStatus } from "./lib/functions";
 import { retireTool } from "./lib/listings";
 import { maskEmail, publicName } from "./lib/people";
 import { policy } from "./lib/policy";
-import { vCategory, vLoanStatus } from "./lib/validators";
+import { vCategory, vLoanStatus, vMemberStatus } from "./lib/validators";
 
 /**
  * Admin moderation surface. Note what is *not* here: approving/declining
@@ -26,7 +26,7 @@ export const loans = adminQuery({
           .order("desc")
           .paginate(paginationOpts)
       : await ctx.db.query("loans").order("desc").paginate(paginationOpts);
-    const today = todayUtc();
+    const today = localToday();
     return {
       ...page,
       page: await Promise.all(
@@ -62,6 +62,9 @@ export const users = adminQuery({
       name: v.string(),
       email: v.union(v.string(), v.null()),
       role: v.string(),
+      status: vMemberStatus,
+      statusReason: v.union(v.string(), v.null()),
+      area: v.union(v.string(), v.null()),
       trustedLender: v.boolean(),
       joinedAt: v.number(),
       activeListings: v.number(),
@@ -71,7 +74,11 @@ export const users = adminQuery({
   ),
   handler: async (ctx) => {
     authorize(policy.listUsers(ctx.actor));
-    const users = await ctx.db.query("users").order("desc").take(500);
+    const users = (await ctx.db.query("users").order("desc").take(500)).filter((u) => {
+      const status = memberStatus(u);
+      // The queue has its own page; people who left are gone.
+      return status !== "new" && status !== "pending" && status !== "left";
+    });
     return await Promise.all(
       users.map(async (u) => {
         const listings = await ctx.db
@@ -89,8 +96,11 @@ export const users = adminQuery({
           // Admins see a masked address: enough to recognise, not to harvest.
           email: maskEmail(u.email),
           role: u.role,
+          status: memberStatus(u)!,
+          statusReason: u.statusReason ?? null,
+          area: u.area ?? null,
           trustedLender: u.trustedLender,
-          joinedAt: u._creationTime,
+          joinedAt: u.memberSince ?? u._creationTime,
           activeListings: listings.length,
           completedLoans: lent.length,
           isSelf: u._id === ctx.user._id,

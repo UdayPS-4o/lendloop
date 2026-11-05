@@ -12,7 +12,8 @@ export type ErrorCode =
   | "INVALID_INPUT"
   | "CONFLICT"
   | "INVALID_TRANSITION"
-  | "RATE_LIMITED";
+  | "RATE_LIMITED"
+  | "NOT_A_MEMBER";
 
 export type AppErrorData = { code: ErrorCode; message: string };
 
@@ -28,3 +29,5 @@ export const forbidden = (message = "You don't have permission to do that.") =>
 export const notFound = (what = "Item") => appError("NOT_FOUND", `${what} not found.`);
 export const invalid = (message: string) => appError("INVALID_INPUT", message);
 export const conflict = (message: string) => appError("CONFLICT", message);
+export const notAMember = () =>
+  appError("NOT_A_MEMBER", "Join the community to do that.");

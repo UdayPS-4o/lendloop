@@ -3,9 +3,12 @@ import { v } from "convex/values";
 import {
   vCategory,
   vCondition,
+  vJoinPolicy,
   vLoanStatus,
+  vMemberStatus,
   vOutboxStatus,
   vOutboxEventType,
+  vReportReason,
   vRole,
 } from "./lib/validators";
 
@@ -30,9 +33,34 @@ export default defineSchema({
     trustedLender: v.boolean(),
     trustedAt: v.optional(v.number()),
     trustedBy: v.optional(v.id("users")),
+    /** Membership. Absent on records created before membership existed = active. */
+    status: v.optional(vMemberStatus),
+    /** Rough location shown to members ("Elm St, north end"). Never an address. */
+    area: v.optional(v.string()),
+    joinNote: v.optional(v.string()),
+    joinRequestedAt: v.optional(v.number()),
+    guidelinesAcceptedAt: v.optional(v.number()),
+    memberSince: v.optional(v.number()),
+    statusChangedBy: v.optional(v.id("users")),
+    statusReason: v.optional(v.string()),
+    notify: v.optional(v.object({ requests: v.boolean(), updates: v.boolean(), messages: v.boolean() })),
   })
     .index("by_token", ["tokenIdentifier"])
-    .index("by_email", ["email"]),
+    .index("by_email", ["email"])
+    .index("by_status", ["status"]),
+
+  /** Singleton: the community this deployment serves. Edited by admins. */
+  community: defineTable({
+    name: v.string(),
+    tagline: v.string(),
+    joinPolicy: vJoinPolicy,
+    /** Secret part of the invite link; rotate to revoke old links. */
+    inviteCode: v.string(),
+    contactEmail: v.optional(v.string()),
+    guidelines: v.string(),
+    updatedAt: v.number(),
+    updatedBy: v.optional(v.id("users")),
+  }),
 
   tools: defineTable({
     ownerId: v.id("users"),
@@ -43,6 +71,9 @@ export default defineSchema({
     status: v.union(v.literal("active"), v.literal("removed")),
     removedBy: v.optional(v.id("users")),
     removedReason: v.optional(v.string()),
+    /** Private: where/how to collect. Shown only to the owner and an approved borrower. */
+    pickupNote: v.optional(v.string()),
+    photoId: v.optional(v.id("_storage")),
     updatedAt: v.number(),
   })
     .index("by_owner", ["ownerId", "status"])
@@ -70,6 +101,11 @@ export default defineSchema({
     /** Denormalised automation summary for cheap list rendering. */
     lastReminderAt: v.optional(v.number()),
     reminderCount: v.optional(v.number()),
+    /** Message thread: last activity and when each side last read it. */
+    lastMessageAt: v.optional(v.number()),
+    lastMessageBy: v.optional(v.id("users")),
+    ownerReadAt: v.optional(v.number()),
+    borrowerReadAt: v.optional(v.number()),
     updatedAt: v.number(),
   })
     .index("by_tool_status", ["toolId", "status"])
@@ -85,7 +121,8 @@ export default defineSchema({
     eventId: v.string(),
     traceId: v.string(),
     type: vOutboxEventType,
-    loanId: v.id("loans"),
+    /** Absent for membership events, which aren't about a loan. */
+    loanId: v.optional(v.id("loans")),
     recipientId: v.id("users"),
     actorId: v.optional(v.id("users")),
     status: vOutboxStatus,
@@ -104,6 +141,34 @@ export default defineSchema({
     .index("by_event", ["eventId"])
     .index("by_status_next", ["status", "nextAttemptAt"])
     .index("by_loan", ["loanId"]),
+
+  /**
+   * Coordination between the two people on a loan (pickup time, place).
+   * Only the lender and borrower can read it — not admins. Emails say "you
+   * have a message", never what it says.
+   */
+  loanMessages: defineTable({
+    loanId: v.id("loans"),
+    authorId: v.id("users"),
+    body: v.string(),
+  })
+    .index("by_loan", ["loanId"])
+    .index("by_author", ["authorId"]),
+
+  /** Member reports about a listing or a neighbour, handled by admins. */
+  reports: defineTable({
+    reporterId: v.id("users"),
+    targetType: v.union(v.literal("tool"), v.literal("user")),
+    toolId: v.optional(v.id("tools")),
+    userId: v.optional(v.id("users")),
+    reason: vReportReason,
+    note: v.optional(v.string()),
+    status: v.union(v.literal("open"), v.literal("resolved"), v.literal("dismissed")),
+    resolvedBy: v.optional(v.id("users")),
+    resolvedAt: v.optional(v.number()),
+  })
+    .index("by_status", ["status"])
+    .index("by_reporter", ["reporterId", "status"]),
 
   deliveryAttempts: defineTable({
     outboxId: v.id("outbox"),

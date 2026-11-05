@@ -28,15 +28,27 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function setup() {
-  const t = convexTest(schema, modules);
-  const as = async (who: string, role: "user" | "admin" = "user") => {
+/** Sign someone in. By default they're also an active member (most tests are about lending, not joining). */
+function signIn(t: ReturnType<typeof convexTest>) {
+  return async (who: string, role: "user" | "admin" = "user", opts: { member?: boolean; emailVerified?: boolean } = {}) => {
     const email = `${who}@example.com`;
-    const user = t.withIdentity({ subject: who, tokenIdentifier: `test|${who}`, name: `${who[0].toUpperCase()}${who.slice(1)} Tester`, email });
+    const user = t.withIdentity({
+      subject: `user_${who}`,
+      tokenIdentifier: `test|${who}`,
+      name: `${who[0].toUpperCase()}${who.slice(1)} Tester`,
+      email,
+      emailVerified: opts.emailVerified ?? true,
+    });
     const id = await user.mutation(api.users.ensureCurrent, {});
     if (role === "admin") await t.mutation(internal.users.setRole, { email, role: "admin" });
+    else if (opts.member !== false) await t.run((ctx) => ctx.db.patch(id, { status: "active", memberSince: Date.now() }));
     return Object.assign(user, { id });
   };
+}
+
+async function setup() {
+  const t = convexTest(schema, modules);
+  const as = signIn(t);
   const alice = await as("alice"); // lender
   const bob = await as("bob"); // borrower
   const carol = await as("carol"); // another neighbour
@@ -47,7 +59,7 @@ async function setup() {
     condition: "good",
     description: "Two batteries and a box of bits.",
   });
-  return { t, alice, bob, carol, admin, drillId };
+  return { t, as, alice, bob, carol, admin, drillId };
 }
 
 async function code(p: Promise<unknown>) {

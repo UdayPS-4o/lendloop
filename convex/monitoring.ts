@@ -119,6 +119,51 @@ export const prune = internalMutation({
       await ctx.db.delete(row._id);
       deleted++;
     }
+
+    // Loan threads: kept for 180 days after the loan closed, then deleted.
+    // They exist to arrange a pickup, not as a permanent record.
+    const closed = await ctx.db
+      .query("loans")
+      .filter((q) =>
+        q.and(
+          q.neq(q.field("status"), "pending"),
+          q.neq(q.field("status"), "approved"),
+          q.neq(q.field("lastMessageAt"), undefined),
+          q.lt(q.field("updatedAt"), now - 180 * DAY),
+        ),
+      )
+      .take(50);
+    for (const loan of closed) {
+      const messages = await ctx.db.query("loanMessages").withIndex("by_loan", (q) => q.eq("loanId", loan._id)).take(200);
+      for (const m of messages) {
+        await ctx.db.delete(m._id);
+        deleted++;
+      }
+      if (messages.length < 200) {
+        await ctx.db.patch(loan._id, { lastMessageAt: undefined, lastMessageBy: undefined });
+      }
+    }
+
+    // Photos uploaded but never attached to a listing (abandoned forms).
+    // Each file is looked at while it's 1–8 days old: a week of slack if the
+    // job misses a run, without rescanning every photo ever uploaded.
+    const files = await ctx.db.system
+      .query("_storage")
+      .filter((q) => q.and(q.lt(q.field("_creationTime"), now - DAY), q.gt(q.field("_creationTime"), now - 8 * DAY)))
+      .take(500);
+    if (files.length) {
+      const attached = new Set(
+        (await ctx.db.query("tools").withIndex("by_status", (q) => q.eq("status", "active")).collect())
+          .map((t) => t.photoId)
+          .filter(Boolean),
+      );
+      for (const f of files) {
+        if (!attached.has(f._id)) {
+          await ctx.storage.delete(f._id);
+          deleted++;
+        }
+      }
+    }
     return { deleted };
   },
 });

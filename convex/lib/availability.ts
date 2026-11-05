@@ -1,6 +1,6 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
-import { todayUtc } from "./dates";
+import { localToday } from "./dates";
 
 export type Availability =
   | { status: "available"; nextBooking: { startDate: string; endDate: string } | null }
@@ -16,7 +16,7 @@ export async function approvedLoans(ctx: QueryCtx, toolId: Id<"tools">) {
 
 export function computeAvailability(
   loans: Pick<Doc<"loans">, "startDate" | "endDate">[],
-  today: string = todayUtc(),
+  today: string = localToday(),
 ): Availability {
   // A loan is "out" from its start date until it is marked returned,
   // even past its end date (that's what overdue means).

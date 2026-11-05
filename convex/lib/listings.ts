@@ -1,14 +1,18 @@
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
-import { todayUtc } from "./dates";
+import { localToday } from "./dates";
 import { LIMITS } from "./domain";
 import { invalid } from "./errors";
 import { emitLoanEvent } from "./events";
 
 /** Normalise and validate listing text fields. Never trust client-side checks. */
-export function cleanToolInput(input: { name: string; description: string }) {
+export function cleanToolInput(input: { name: string; description: string; pickupNote?: string }) {
   const name = input.name.trim().replace(/\s+/g, " ");
   const description = input.description.trim();
+  const pickupNote = input.pickupNote?.trim() || undefined;
+  if (pickupNote && pickupNote.length > LIMITS.pickupNote.max) {
+    throw invalid(`Keep pickup details under ${LIMITS.pickupNote.max} characters.`);
+  }
   if (name.length < LIMITS.toolName.min || name.length > LIMITS.toolName.max) {
     throw invalid(`Name must be ${LIMITS.toolName.min}–${LIMITS.toolName.max} characters.`);
   }
@@ -17,7 +21,7 @@ export function cleanToolInput(input: { name: string; description: string }) {
       `Description must be ${LIMITS.description.min}–${LIMITS.description.max} characters.`,
     );
   }
-  return { name, description };
+  return { name, description, pickupNote };
 }
 
 /**
@@ -36,11 +40,15 @@ export async function retireTool(
   reason: string,
 ) {
   const now = Date.now();
-  const today = todayUtc(now);
+  const today = localToday(now);
+  // Data minimisation: the photo and pickup note have no use once it's off the board.
+  if (tool.photoId) await ctx.storage.delete(tool.photoId);
   await ctx.db.patch(tool._id, {
     status: "removed",
     removedBy: actor._id,
     removedReason: reason,
+    photoId: undefined,
+    pickupNote: undefined,
     updatedAt: now,
   });
 

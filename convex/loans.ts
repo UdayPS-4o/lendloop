@@ -3,11 +3,11 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
 import { approvedLoans } from "./lib/availability";
-import { addDays, daysBetween, isIsoDate, rangesOverlap, todayUtc } from "./lib/dates";
+import { addDays, daysBetween, isIsoDate, rangesOverlap, localToday } from "./lib/dates";
 import { LIMITS } from "./lib/domain";
 import { appError, conflict, invalid, notFound } from "./lib/errors";
 import { emitLoanEvent } from "./lib/events";
-import { userMutation, userQuery } from "./lib/functions";
+import { isActiveMember, userMutation, userQuery } from "./lib/functions";
 import { type LoanAction, nextStatus } from "./lib/loanMachine";
 import { publicName } from "./lib/people";
 import { type Actor, policy } from "./lib/policy";
@@ -21,7 +21,7 @@ import { vCategory, vLoanStatus } from "./lib/validators";
  * buttons) and the mutations (which re-check it before acting). Combines:
  * role/ownership policy × state machine × calendar rules.
  */
-export function capabilities(actor: Actor, loan: Doc<"loans">, today = todayUtc()): LoanAction[] {
+export function capabilities(actor: Actor, loan: Doc<"loans">, today = localToday()): LoanAction[] {
   const out: LoanAction[] = [];
   if (policy.decideLoan(actor, loan) && nextStatus(loan.status, "approve")) out.push("approve");
   if (policy.decideLoan(actor, loan) && nextStatus(loan.status, "decline")) out.push("decline");
@@ -93,8 +93,9 @@ export const request = userMutation({
     if (!tool || tool.status !== "active") throw notFound("Tool");
     if (tool.ownerId === ctx.user._id) throw invalid("You can't borrow your own tool.");
     if (!policy.requestLoan(ctx.actor, tool)) throw notFound("Tool");
+    if (!isActiveMember(await ctx.db.get(tool.ownerId))) throw notFound("Tool");
 
-    const today = todayUtc();
+    const today = localToday();
     if (!isIsoDate(startDate) || !isIsoDate(endDate)) throw invalid("Dates must be YYYY-MM-DD.");
     if (startDate < today) throw invalid("The start date is in the past.");
     if (endDate < startDate) throw invalid("The end date is before the start date.");
@@ -167,7 +168,7 @@ export const approve = userMutation({
     if (booked.some((l) => rangesOverlap(l, loan))) {
       throw conflict("Those dates were just booked by another approval.");
     }
-    if (loan.endDate < todayUtc()) {
+    if (loan.endDate < localToday()) {
       throw appError("INVALID_TRANSITION", "This request's dates have passed — decline it instead.");
     }
 
@@ -265,7 +266,7 @@ export const markReturned = userMutation({
   handler: async (ctx, { loanId }) => {
     const loan = await loadForActor(ctx, ctx.actor, loanId);
     requireCapability(ctx.actor, loan, "markReturned");
-    const today = todayUtc();
+    const today = localToday();
     const returned = await transition(ctx, loan, { status: "returned", returnedAt: Date.now() });
     await emitLoanEvent(ctx, {
       type: "loan.returned",
@@ -304,8 +305,21 @@ const vLoanCard = v.object({
   endDate: v.string(),
   createdAt: v.number(),
   overdue: v.boolean(),
-  tool: v.object({ _id: v.id("tools"), name: v.string(), category: vCategory, removed: v.boolean() }),
-  counterpart: v.object({ name: v.string(), trusted: v.boolean(), role: v.union(v.literal("lender"), v.literal("borrower")) }),
+  tool: v.object({
+    _id: v.id("tools"),
+    name: v.string(),
+    category: vCategory,
+    removed: v.boolean(),
+    photoUrl: v.union(v.string(), v.null()),
+  }),
+  counterpart: v.object({
+    id: v.id("users"),
+    name: v.string(),
+    trusted: v.boolean(),
+    role: v.union(v.literal("lender"), v.literal("borrower")),
+  }),
+  /** The other person wrote in the thread since the viewer last opened it. */
+  unread: v.boolean(),
   message: v.union(v.string(), v.null()),
   decisionNote: v.union(v.string(), v.null()),
   actions: v.array(v.string()),
@@ -319,14 +333,23 @@ const vLoanCard = v.object({
   }),
 });
 
+export function hasUnread(loan: Doc<"loans">, viewerId: string) {
+  if (!loan.lastMessageAt || loan.lastMessageBy === viewerId) return false;
+  const readAt = loan.ownerId === viewerId ? loan.ownerReadAt : loan.borrowerId === viewerId ? loan.borrowerReadAt : undefined;
+  if (loan.ownerId !== viewerId && loan.borrowerId !== viewerId) return false;
+  return (readAt ?? 0) < loan.lastMessageAt;
+}
+
 async function toCard(ctx: QueryCtx, actor: Actor, loan: Doc<"loans">, today: string) {
   const tool = await ctx.db.get(loan.toolId);
   const viewerIsOwner = loan.ownerId === actor.id;
-  const other = await ctx.db.get(viewerIsOwner ? loan.borrowerId : loan.ownerId);
+  const otherId = viewerIsOwner ? loan.borrowerId : loan.ownerId;
+  const other = await ctx.db.get(otherId);
   const lastOutbox = await ctx.db
     .query("outbox")
     .withIndex("by_loan", (q) => q.eq("loanId", loan._id))
     .order("desc")
+    .filter((q) => q.neq(q.field("type"), "loan.message"))
     .first();
   return {
     _id: loan._id,
@@ -340,12 +363,15 @@ async function toCard(ctx: QueryCtx, actor: Actor, loan: Doc<"loans">, today: st
       name: tool?.name ?? "Removed tool",
       category: tool?.category ?? "other",
       removed: tool?.status !== "active",
+      photoUrl: tool?.status === "active" && tool.photoId ? await ctx.storage.getUrl(tool.photoId) : null,
     },
     counterpart: {
+      id: otherId,
       name: publicName(other),
       trusted: other?.trustedLender ?? false,
       role: viewerIsOwner ? ("borrower" as const) : ("lender" as const),
     },
+    unread: hasUnread(loan, actor.id),
     // Free text is only shown to the two participants.
     message: loan.message ?? null,
     decisionNote: loan.decisionNote ?? null,
@@ -387,7 +413,7 @@ export const myRequests = userQuery({
   args: {},
   returns: v.array(vLoanCard),
   handler: async (ctx) => {
-    const today = todayUtc();
+    const today = localToday();
     const loans = await ctx.db
       .query("loans")
       .withIndex("by_borrower", (q) => q.eq("borrowerId", ctx.user._id))
@@ -402,7 +428,7 @@ export const incoming = userQuery({
   args: {},
   returns: v.array(vLoanCard),
   handler: async (ctx) => {
-    const today = todayUtc();
+    const today = localToday();
     const loans = await ctx.db
       .query("loans")
       .withIndex("by_owner", (q) => q.eq("ownerId", ctx.user._id))
@@ -415,19 +441,29 @@ export const incoming = userQuery({
 /** Badge counts for the navigation. */
 export const counts = userQuery({
   args: {},
-  returns: v.object({ incomingPending: v.number(), myActive: v.number() }),
+  returns: v.object({
+    incomingPending: v.number(),
+    myActive: v.number(),
+    unreadIncoming: v.number(),
+    unreadRequests: v.number(),
+  }),
   handler: async (ctx) => {
-    const incoming = await ctx.db
+    const lending = await ctx.db
       .query("loans")
       .withIndex("by_owner", (q) => q.eq("ownerId", ctx.user._id))
-      .filter((q) => q.eq(q.field("status"), "pending"))
+      .filter((q) => q.or(q.eq(q.field("status"), "pending"), q.eq(q.field("status"), "approved")))
       .collect();
-    const mine = await ctx.db
+    const borrowing = await ctx.db
       .query("loans")
       .withIndex("by_borrower", (q) => q.eq("borrowerId", ctx.user._id))
       .filter((q) => q.or(q.eq(q.field("status"), "pending"), q.eq(q.field("status"), "approved")))
       .collect();
-    return { incomingPending: incoming.length, myActive: mine.length };
+    return {
+      incomingPending: lending.filter((l) => l.status === "pending").length,
+      myActive: borrowing.length,
+      unreadIncoming: lending.filter((l) => hasUnread(l, ctx.user._id)).length,
+      unreadRequests: borrowing.filter((l) => hasUnread(l, ctx.user._id)).length,
+    };
   },
 });
 
@@ -451,11 +487,19 @@ const EVENT_LABEL: Record<string, string> = {
 /** Loan detail with its full lifecycle + automation timeline. */
 export const get = userQuery({
   args: { loanId: v.id("loans") },
-  returns: v.object({ loan: vLoanCard, timeline: v.array(vTimelineItem) }),
+  returns: v.object({
+    loan: vLoanCard,
+    timeline: v.array(vTimelineItem),
+    /** Where and how to collect: the owner, and the borrower once approved. */
+    pickupNote: v.union(v.string(), v.null()),
+    thread: v.object({ canRead: v.boolean(), canSend: v.boolean() }),
+  }),
   handler: async (ctx, { loanId }) => {
     const loan = await loadForActor(ctx, ctx.actor, loanId);
-    const today = todayUtc();
+    const today = localToday();
     const card = await toCard(ctx, ctx.actor, loan, today);
+    const tool = await ctx.db.get(loan.toolId);
+    const pickupNote = policy.viewPickupNote(ctx.actor, loan) && tool?.status === "active" ? (tool.pickupNote ?? null) : null;
     const youAreOwner = loan.ownerId === ctx.user._id;
     const timeline: (typeof vTimelineItem.type)[] = [];
     const push = (item: Omit<typeof vTimelineItem.type, "traceId"> & { traceId?: string }) =>
@@ -482,6 +526,8 @@ export const get = userQuery({
       .withIndex("by_loan", (q) => q.eq("loanId", loanId))
       .collect();
     for (const row of outbox) {
+      if (row.type === "loan.message") continue; // the thread itself shows these
+      if (row.status === "skipped") continue; // recipient has these emails switched off
       const who = row.recipientId === ctx.user._id ? "you" : youAreOwner ? "the borrower" : "the lender";
       const what = EVENT_LABEL[row.type] ?? row.type;
       if (row.receiptAt) {
@@ -510,6 +556,11 @@ export const get = userQuery({
     // Newest first; for equal timestamps keep lifecycle order (later push = newer).
     const order = new Map(timeline.map((item, i) => [item, i]));
     timeline.sort((a, b) => b.at - a.at || order.get(b)! - order.get(a)!);
-    return { loan: card, timeline };
+    return {
+      loan: card,
+      timeline,
+      pickupNote,
+      thread: { canRead: policy.readMessages(ctx.actor, loan), canSend: policy.sendMessage(ctx.actor, loan) },
+    };
   },
 });

@@ -3,8 +3,9 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
 import { approvedLoans } from "./lib/availability";
-import { addDays, rangesOverlap, todayUtc } from "./lib/dates";
-import type { Category, Condition } from "./lib/domain";
+import { addDays, rangesOverlap, localToday } from "./lib/dates";
+import { COMMUNITY_DEFAULTS, newInviteCode } from "./lib/community";
+import { type Category, type Condition, NOTIFY_DEFAULTS } from "./lib/domain";
 
 /**
  * Demo tooling. Internal-only (needs a deploy key) AND gated on DEMO_MODE=true
@@ -22,12 +23,20 @@ function assertDemo() {
 }
 
 const NEIGHBOURS = [
-  { name: "Priya Sharma", email: "priya@example.com", trusted: true },
-  { name: "Marcus Lee", email: "marcus@example.com", trusted: false },
-  { name: "Ana García", email: "ana@example.com", trusted: true },
-  { name: "Tom Becker", email: "tom@example.com", trusted: false },
-  { name: "Wen Zhou", email: "wen@example.com", trusted: false },
+  { name: "Priya Sharma", email: "priya@example.com", trusted: true, area: "Elm St, north end" },
+  { name: "Marcus Lee", email: "marcus@example.com", trusted: false, area: "Corner of Elm & 3rd" },
+  { name: "Ana García", email: "ana@example.com", trusted: true, area: "Allotments side" },
+  { name: "Tom Becker", email: "tom@example.com", trusted: false, area: "Mill Lane" },
+  { name: "Wen Zhou", email: "wen@example.com", trusted: false, area: "Elm St, by the school" },
 ];
+
+/** Someone waiting in the join queue, so the admin flow has something to do. */
+const APPLICANT = {
+  name: "Sam Okafor",
+  email: "sam@example.com",
+  area: "Just moved to Mill Lane",
+  note: "Moved in last month — Tom from no. 14 told me about this. Happy to lend a ladder and a jigsaw.",
+};
 
 const TOOLS: { owner: number; name: string; category: Category; condition: Condition; description: string }[] = [
   { owner: 0, name: "Cordless drill (18V)", category: "power_tools", condition: "like_new", description: "Makita with two batteries, charger and a box of bits. Great for flat-pack and shelves." },
@@ -46,18 +55,31 @@ const TOOLS: { owner: number; name: string; category: Category; condition: Condi
   { owner: 4, name: "Pasta machine", category: "kitchen", condition: "like_new", description: "Marcato Atlas 150 with fettuccine and tagliolini cutters." },
 ];
 
-async function upsertUser(ctx: MutationCtx, n: { name: string; email: string; trusted: boolean }) {
+async function upsertUser(ctx: MutationCtx, n: (typeof NEIGHBOURS)[number]) {
   const existing = await ctx.db.query("users").withIndex("by_email", (q) => q.eq("email", n.email)).unique();
   if (existing) return existing._id;
+  const now = Date.now();
   return await ctx.db.insert("users", {
     tokenIdentifier: `demo|${n.email}`,
     name: n.name,
     email: n.email,
     role: "user",
     trustedLender: n.trusted,
-    trustedAt: n.trusted ? Date.now() : undefined,
+    trustedAt: n.trusted ? now : undefined,
+    status: "active",
+    area: n.area,
+    memberSince: now - 90 * 86_400_000,
+    guidelinesAcceptedAt: now - 90 * 86_400_000,
+    notify: { ...NOTIFY_DEFAULTS },
   });
 }
+
+const PICKUP: Record<string, string> = {
+  "Cordless drill (18V)": "Blue door at no. 22 — ring twice, I'm usually in the workshop out back.",
+  "Pressure washer": "From the garage at no. 22. Weekday evenings after 6 work best.",
+  "Hedge trimmer": "Shed by the allotment gate. I'll leave the battery charged.",
+  "4-person tent": "Mill Lane no. 14, porch. Message me and I'll leave it out.",
+};
 
 async function addTool(ctx: MutationCtx, ownerId: Id<"users">, t: (typeof TOOLS)[number]) {
   return await ctx.db.insert("tools", {
@@ -66,6 +88,7 @@ async function addTool(ctx: MutationCtx, ownerId: Id<"users">, t: (typeof TOOLS)
     category: t.category,
     condition: t.condition,
     description: t.description,
+    pickupNote: PICKUP[t.name],
     status: "active",
     updatedAt: Date.now(),
   });
@@ -80,7 +103,7 @@ async function addLoan(
   status: Doc<"loans">["status"],
   message?: string,
 ) {
-  const today = todayUtc();
+  const today = localToday();
   const now = Date.now();
   return await ctx.db.insert("loans", {
     toolId: tool._id,
@@ -103,14 +126,45 @@ export const seed = internalMutation({
     const existingTools = await ctx.db.query("tools").first();
     if (existingTools) return { skipped: "Data already present — seed is a one-shot on an empty deployment." };
 
+    if (!(await ctx.db.query("community").first())) {
+      await ctx.db.insert("community", {
+        ...COMMUNITY_DEFAULTS,
+        name: "Elm Street Tool Library",
+        tagline: "Forty-odd households, one shared shed. Borrow it before you buy it.",
+        inviteCode: newInviteCode(),
+        updatedAt: Date.now(),
+      });
+    }
+
     const ids = [];
     for (const n of NEIGHBOURS) ids.push(await upsertUser(ctx, n));
+    if (!(await ctx.db.query("users").withIndex("by_email", (q) => q.eq("email", APPLICANT.email)).unique())) {
+      const now = Date.now();
+      await ctx.db.insert("users", {
+        tokenIdentifier: `demo|${APPLICANT.email}`,
+        name: APPLICANT.name,
+        email: APPLICANT.email,
+        role: "user",
+        trustedLender: false,
+        status: "pending",
+        area: APPLICANT.area,
+        joinNote: APPLICANT.note,
+        joinRequestedAt: now - 5 * 3_600_000,
+        guidelinesAcceptedAt: now - 5 * 3_600_000,
+        notify: { ...NOTIFY_DEFAULTS },
+      });
+    }
     const tools: Doc<"tools">[] = [];
     for (const t of TOOLS) tools.push((await ctx.db.get(await addTool(ctx, ids[t.owner], t)))!);
     const byName = (name: string) => tools.find((t) => t.name === name)!;
 
     // A realistic spread of loan states.
-    await addLoan(ctx, byName("Cordless drill (18V)"), ids[1], -6, -2, "approved", "Putting up shelves this weekend!"); // overdue
+    const drill = await addLoan(ctx, byName("Cordless drill (18V)"), ids[1], -6, -2, "approved", "Putting up shelves this weekend!"); // overdue
+    await addThread(ctx, drill, [
+      [ids[1], "Thanks Priya! Could I grab it Saturday morning?"],
+      [ids[0], "Sure — any time after 9. Bits are in the side pocket."],
+      [ids[0], "Hi Marcus, any chance you could drop it back this week? Need it for a job Friday."],
+    ]);
     await addLoan(ctx, byName("4-person tent"), ids[2], -1, 3, "approved"); // out now
     await addLoan(ctx, byName("Pressure washer"), ids[4], 5, 7, "pending", "Patio clean before a barbecue.");
     await addLoan(ctx, byName("Hedge trimmer"), ids[3], 2, 4, "approved"); // upcoming
@@ -133,6 +187,10 @@ export const seed = internalMutation({
         // You borrowed Ana's lawn aerator and it's a day late: the next
         // overdue run will send *you* a reminder (check Mailpit).
         await addLoan(ctx, byName("Lawn aerator"), me._id, -4, -1, "approved");
+        // Make sure the person running the demo can use the app straight away.
+        if ((me.status ?? "active") !== "active") {
+          await ctx.db.patch(me._id, { status: "active", memberSince: Date.now(), guidelinesAcceptedAt: Date.now() });
+        }
       }
     }
 
@@ -140,6 +198,15 @@ export const seed = internalMutation({
     return { users: ids.length, tools: tools.length, attachedTo: yours };
   },
 });
+
+async function addThread(ctx: MutationCtx, loanId: Id<"loans">, lines: [Id<"users">, string][]) {
+  let last: { at: number; by: Id<"users"> } | null = null;
+  for (const [authorId, body] of lines) {
+    await ctx.db.insert("loanMessages", { loanId, authorId, body });
+    last = { at: Date.now(), by: authorId };
+  }
+  if (last) await ctx.db.patch(loanId, { lastMessageAt: last.at, lastMessageBy: last.by });
+}
 
 /** Simulate an attacker editing history directly in the database. */
 export const tamperAudit = internalMutation({
@@ -164,7 +231,7 @@ export const makeOverdue = internalMutation({
     const user = await ctx.db.query("users").withIndex("by_email", (q) => q.eq("email", borrower.toLowerCase())).unique();
     if (!user) throw new Error(`No user with email ${borrower}`);
     const tools = await ctx.db.query("tools").withIndex("by_status", (q) => q.eq("status", "active")).collect();
-    const today = todayUtc();
+    const today = localToday();
     const window = { startDate: addDays(today, -(daysLate + 3)), endDate: addDays(today, -daysLate) };
     let tool: Doc<"tools"> | undefined;
     for (const t of tools) {

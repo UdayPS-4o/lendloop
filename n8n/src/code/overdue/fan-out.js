@@ -4,4 +4,5 @@
 // that previously *failed* gets a new attempt number and goes through.
 const res = $input.first().json;
 const items = Array.isArray(res.items) ? res.items : [];
-return items.map((r) => ({ json: { ...r, dedupeKey: r.idempotencyKey + '#' + r.attempt } }));
+const community = (res.community && res.community.name) || 'LendLoop';
+return items.map((r) => ({ json: { ...r, community, dedupeKey: r.idempotencyKey + '#' + r.attempt } }));
