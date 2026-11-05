@@ -466,7 +466,7 @@ npm run verify
 | `tests/n8n-code.test.ts` | Runs the **generated workflow Code nodes** against Convex's signer and verifier in both directions, plus email escaping and header-injection checks |
 | `tests/audit.test.ts` | Hash chain catches edits, edits with a recomputed hash, and deletions |
 
-CI (`.github/workflows/ci.yml`) runs `verify`, validates `docker-compose.yml` and does a production `next build`.
+CI (`.github/workflows/ci.yml`) runs `verify`, validates the local and production compose files and the production Caddyfile, and does a production `next build`.
 
 To poke the live endpoints without n8n, use the simulator. It signs with the same code the backend verifies with:
 
