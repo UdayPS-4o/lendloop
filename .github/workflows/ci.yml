@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Typecheck (app + Convex)
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Tests (RBAC, booking rules, signatures, outbox, n8n Code nodes, audit chain)
+        run: npm test
+      - name: n8n workflows match their generator
+        run: npm run n8n:check
+      - name: n8n workflow policy (no secrets, signed webhooks, retries, error workflow)
+        run: npm run n8n:lint
+      - name: docker-compose is valid
+        run: cp n8n/.env.example n8n/.env && docker compose config --quiet
+      - name: Production n8n stack is valid (compose + Caddyfile)
+        working-directory: deploy
+        run: |
+          { cat ../n8n/.env.example; echo; cat .env.example; } > .env
+          sed -i 's/^N8N_DOMAIN=$/N8N_DOMAIN=n8n.example.org/; s/^ACME_EMAIL=$/ACME_EMAIL=ops@example.org/; s/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=ci-only/' .env
+          docker compose config --quiet
+          docker run --rm -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" -e N8N_DOMAIN=n8n.example.org -e ACME_EMAIL=ops@example.org caddy:2.10-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - name: Production build
+        run: npm run build
+        env:
+          # Placeholders: the build only needs well-formed values.
+          NEXT_PUBLIC_CONVEX_URL: https://example-123.convex.cloud
+          NEXT_TELEMETRY_DISABLED: "1"

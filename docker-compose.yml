@@ -1,0 +1,73 @@
+# LendLoop local automation stack: n8n + Mailpit (SMTP catcher with a web UI).
+#
+#   npm run setup        # generates n8n/.env and configures the Convex deployment
+#   docker compose up -d
+#
+#   n8n      → http://localhost:5678   (create the local owner account on first visit)
+#   Mailpit  → http://localhost:8025   (every email n8n sends lands here)
+#
+# Secrets come from n8n/.env (git-ignored). Workflows and credentials are
+# provisioned on each start by n8n/bootstrap/entrypoint.sh.
+name: lendloop
+
+services:
+  n8n:
+    image: ${N8N_IMAGE:-docker.n8n.io/n8nio/n8n:2.46.6}
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/bootstrap/entrypoint.sh"]
+    # Ports bind to localhost only: nothing here is meant to be reachable from the LAN.
+    ports:
+      - "127.0.0.1:5678:5678"
+    env_file:
+      - ./n8n/.env
+    environment:
+      N8N_LISTEN_ADDRESS: 0.0.0.0
+      N8N_HOST: localhost
+      N8N_PROTOCOL: http
+      N8N_WEBHOOK_URL: http://localhost:5678/
+      # Privacy: no telemetry, no template/version phone-home.
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_TEMPLATES_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      # Modules that call api.n8n.io (MCP server catalogue, in-app promotions).
+      N8N_DISABLED_MODULES: mcp-registry,promotions
+      # Code nodes read signing keyrings via $env and use node:crypto (only).
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
+      NODE_FUNCTION_ALLOW_EXTERNAL: ""
+      N8N_RUNNERS_TASK_TIMEOUT: "60"
+      # Data minimisation: executions (which can contain emails) are pruned after 7 days.
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "168"
+      EXECUTIONS_DATA_PRUNE_MAX_COUNT: "5000"
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n/workflows:/workflows:ro
+      - ./n8n/bootstrap:/bootstrap:ro
+    extra_hosts:
+      # Lets n8n reach a Convex local deployment on the host (port 3211).
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - mailpit
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5678/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  mailpit:
+    image: ${MAILPIT_IMAGE:-axllent/mailpit:v1.33}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+    environment:
+      MP_MAX_MESSAGES: "500"
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+
+volumes:
+  n8n_data:

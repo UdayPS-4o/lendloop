@@ -1,0 +1,40 @@
+# TLS front door for n8n. Certificates come from Let's Encrypt automatically.
+#
+# Only LendLoop's two webhooks (and a health check) are public. The editor and
+# REST API are never exposed: reach them over an SSH tunnel (docs/DEPLOY.md).
+{
+	email {$ACME_EMAIL}
+}
+
+{$N8N_DOMAIN} {
+	encode gzip
+
+	@lendloop path /webhook/lendloop-loan-events /webhook/lendloop-overdue-run
+	handle @lendloop {
+		# Convex never sends more than 64 KB; anything bigger isn't ours.
+		request_body {
+			max_size 64KB
+		}
+		reverse_proxy n8n:5678
+	}
+
+	handle /healthz {
+		reverse_proxy n8n:5678
+	}
+
+	handle {
+		respond "Not found" 404
+	}
+
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

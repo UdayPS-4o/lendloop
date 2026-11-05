@@ -1,0 +1,193 @@
+{
+  "id": "LendLoopErrors01",
+  "name": "LendLoop · Error handler",
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "id": "67a90b45-83cf-461c-8233-a85dd5f71738",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -300
+      ],
+      "parameters": {
+        "content": "## Error handler\nSet as the *error workflow* of every LendLoop workflow. Nothing fails silently:\n\n- Redacted, signed report → Convex → **alert in the admin control room**.\n- The failed execution itself is kept in n8n (7-day retention) for debugging.\n- Optional chat alert if `LENDLOOP_ALERT_WEBHOOK_URL` (Slack/Discord) is set.\n\nIf n8n itself is down this can't run — Convex's dead-man's switch covers that case.",
+        "width": 480,
+        "height": 240,
+        "color": 3
+      }
+    },
+    {
+      "id": "5420fd45-96b8-40a0-8cc4-7752c4f3a7cd",
+      "name": "On workflow error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "6891285c-e845-4d7c-8efc-5453da2b7796",
+      "name": "Build redacted report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// ── LendLoop signature v1 (shared prelude, injected by n8n/src/build.ts) ──\n// Mirrors convex/lib/signing.ts exactly; tests/n8n-code.test.ts proves the\n// two implementations agree. Keys come from env vars, never from this file.\nconst crypto = require('crypto');\nconst MAX_SKEW_SECONDS = 300;\nfunction parseKeyring(raw) {\n  if (!raw) throw new Error('Signing keyring env var is not set');\n  return String(raw).split(',').map((entry) => {\n    const i = entry.indexOf(':');\n    return { kid: entry.slice(0, i).trim(), secret: entry.slice(i + 1).trim() };\n  });\n}\nfunction signingString(t, audience, body) {\n  return 'lendloop-v1\\n' + t + '\\n' + audience + '\\n' + body;\n}\nfunction hmacHex(secret, message) {\n  return crypto.createHmac('sha256', secret).update(message, 'utf8').digest('hex');\n}\nfunction sign(keyringRaw, audience, body) {\n  const key = parseKeyring(keyringRaw)[0];\n  const t = Math.floor(Date.now() / 1000);\n  return 't=' + t + ',kid=' + key.kid + ',v1=' + hmacHex(key.secret, signingString(t, audience, body));\n}\nfunction verify(header, keyringRaw, audience, body) {\n  if (!header) return { ok: false, reason: 'missing' };\n  const parts = {};\n  for (const piece of String(header).split(',')) {\n    const i = piece.indexOf('=');\n    if (i <= 0) return { ok: false, reason: 'malformed' };\n    parts[piece.slice(0, i).trim()] = piece.slice(i + 1).trim();\n  }\n  const t = Number(parts.t);\n  if (!Number.isInteger(t) || !parts.kid || !/^[0-9a-f]{64}$/.test(parts.v1 || '')) {\n    return { ok: false, reason: 'malformed' };\n  }\n  if (Math.abs(Math.floor(Date.now() / 1000) - t) > MAX_SKEW_SECONDS) return { ok: false, reason: 'stale' };\n  const key = parseKeyring(keyringRaw).find((k) => k.kid === parts.kid);\n  if (!key) return { ok: false, reason: 'unknown_key' };\n  const expected = Buffer.from(hmacHex(key.secret, signingString(t, audience, body)), 'hex');\n  const given = Buffer.from(parts.v1, 'hex');\n  if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) {\n    return { ok: false, reason: 'bad_signature' };\n  }\n  return { ok: true, kid: key.kid };\n}\nfunction maskEmail(email) {\n  if (!email) return null;\n  const [local, domain] = String(email).split('@');\n  return (local || '').slice(0, 1) + '••••@' + (domain || '');\n}\n// ── end prelude ──\n\n// Error workflow: turn n8n's error payload into a small, redacted report.\n// Error messages can echo payloads, so emails are scrubbed and length capped.\nconst { execution = {}, workflow = {}, trigger } = $json;\nconst scrub = (s) => String(s || '').replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, '[email]').slice(0, 500);\nconst error = execution.error || (trigger && trigger.error) || {};\nconst report = {\n  executionId: String(execution.id || ('trigger-' + Date.now())),\n  workflow: String(workflow.name || 'unknown').slice(0, 200),\n  message: scrub(error.message || error.description || 'Unknown error'),\n};\nconst node = execution.lastNodeExecuted || (error.node && error.node.name);\nif (node) report.node = String(node).slice(0, 200);\nif (execution.mode) report.mode = String(execution.mode);\nconst body = JSON.stringify(report);\nreturn [{\n  json: {\n    report,\n    body,\n    signature: sign($env.LENDLOOP_CALLBACK_SIGNING_KEYS, 'convex:failures', body),\n    alertText: '⚠️ LendLoop automation failed: ' + report.workflow + (report.node ? ' at \"' + report.node + '\"' : '') + ' — ' + report.message,\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "2183fb16-3d5b-4140-8485-c0647b19fc86",
+      "name": "Report to Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        -100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LENDLOOP_CONVEX_SITE_URL }}/integrations/n8n/failures",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lendloop-signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "618aeb2c-47e4-4007-8f69-b9aa3791cf0e",
+      "name": "Chat alert configured?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        120
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "19b442c8-d725-4b27-87c1-781a46125832",
+              "leftValue": "={{ !!$env.LENDLOOP_ALERT_WEBHOOK_URL }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "2692c3ea-9b94-415c-824f-a438731d59e0",
+      "name": "Post chat alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        60
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LENDLOOP_ALERT_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $('Build redacted report').item.json.alertText, content: $('Build redacted report').item.json.alertText }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "On workflow error": {
+      "main": [
+        [
+          {
+            "node": "Build redacted report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build redacted report": {
+      "main": [
+        [
+          {
+            "node": "Report to Convex",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Chat alert configured?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat alert configured?": {
+      "main": [
+        [
+          {
+            "node": "Post chat alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": [],
+  "versionId": "a0d9b955-fd2d-47c2-8402-69fba622f678"
+}

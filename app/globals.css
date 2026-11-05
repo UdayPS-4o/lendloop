@@ -1,0 +1,271 @@
+@import "tailwindcss";
+
+/*
+ * LendLoop — "shop floor".
+ *
+ * Built from the materials of a real tool library: perforated hardboard on
+ * the wall, manila tags on string, a black stencilled sign over the door, and
+ * the ISO safety colours painted on every workshop floor (yellow = act /
+ * caution, red = stop / overdue, green = safe / available).
+ *
+ * Rules: chunky ink borders, hard offset shadows (no blur), no rounded
+ * "app" corners. Stencil type is for the sign and page titles only.
+ */
+@theme {
+  /* Materials */
+  --color-board: #c49a63; /* hardboard */
+  --color-board-deep: #a87c47;
+  --color-hole: #7d5a31; /* punched holes, painted outlines */
+  --color-manila: #f2e3bf;
+  --color-manila-deep: #e4cf9c;
+  --color-panel: #fffaf0; /* paper */
+  --color-line: #d9c8a0; /* hairlines inside paper */
+
+  /* Ink */
+  --color-ink: #141414;
+  --color-ink-soft: #3b342c;
+  --color-ink-faint: #5e5348;
+
+  /* Safety colours */
+  --color-tag: #ffd21f; /* safety yellow */
+  --color-tag-soft: #fff0a3;
+  --color-brick: #c0221b; /* toolbox red, as text */
+  --color-red: #d7261e; /* toolbox red, as paint */
+  --color-brick-soft: #fbd9d3;
+  --color-shop: #0b6b3a; /* safe-condition green */
+  --color-shop-deep: #084d2a;
+  --color-moss: #d6ead2;
+
+  --font-display: var(--font-big-shoulders), ui-sans-serif, system-ui, sans-serif;
+  --font-stencil: var(--font-big-shoulders-stencil), var(--font-big-shoulders), sans-serif;
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+
+  --shadow-hard: 4px 4px 0 0 var(--color-ink);
+  --shadow-hard-sm: 2px 2px 0 0 var(--color-ink);
+  --shadow-hard-lg: 8px 8px 0 0 var(--color-ink);
+
+  --ease-swing: cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+@layer base {
+  html {
+    background: var(--color-board);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: var(--color-tag);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 6px var(--color-tag);
+  }
+}
+
+/* Layered so utilities can still override them case by case. */
+@layer components {
+  /* Perforated hardboard: the wall everything hangs on. */
+  .pegboard {
+    background-color: var(--color-board);
+    background-image:
+      radial-gradient(circle at 50% 50%, var(--color-hole) 2.6px, transparent 3.1px),
+      radial-gradient(circle at 50% 50%, rgb(255 255 255 / 0.16) 3.6px, transparent 4px);
+    background-size: 28px 28px, 28px 28px;
+    background-position: 14px 14px, 13px 12.5px;
+  }
+
+  /* The sign over the door: black plank, yellow rule. */
+  .plank {
+    background: var(--color-ink);
+    color: var(--color-manila);
+    border-bottom: 5px solid var(--color-tag);
+  }
+
+  /* Hazard tape, for the few things that really need attention. */
+  .hazard {
+    background-image: repeating-linear-gradient(-45deg, var(--color-tag) 0 12px, var(--color-ink) 12px 24px);
+  }
+
+  /*
+   * A manila tag: chamfered top corners, a punched hole with a reinforcement
+   * ring. Borders don't survive clip-path, so the ink edge is the outer layer
+   * and the manila is inset by the border width.
+   */
+  .tag {
+    --tag-edge: var(--color-ink);
+    --tag-fill: var(--color-manila);
+    --tag-cut: 18px;
+    position: relative;
+    padding: 2.5px;
+    background: var(--tag-edge);
+    clip-path: polygon(var(--tag-cut) 0, calc(100% - var(--tag-cut)) 0, 100% var(--tag-cut), 100% 100%, 0 100%, 0 var(--tag-cut));
+  }
+  .tag > .tag-body {
+    position: relative;
+    height: 100%;
+    background: var(--tag-fill);
+    clip-path: polygon(
+      calc(var(--tag-cut) - 1px) 0,
+      calc(100% - var(--tag-cut) + 1px) 0,
+      100% calc(var(--tag-cut) - 1px),
+      100% 100%,
+      0 100%,
+      0 calc(var(--tag-cut) - 1px)
+    );
+  }
+  .tag > .tag-body::before {
+    content: "";
+    position: absolute;
+    top: 9px;
+    left: 50%;
+    width: 14px;
+    height: 14px;
+    margin-left: -7px;
+    border-radius: 999px;
+    background: var(--color-board);
+    box-shadow:
+      inset 0 0 0 2px var(--color-ink),
+      0 0 0 3px var(--color-manila-deep);
+  }
+  /* Hard shadow that follows the chamfer (box-shadow is clipped away). */
+  .tag-wrap {
+    position: relative;
+    isolation: isolate;
+  }
+  .tag-wrap::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translate(5px, 5px);
+    background: rgb(20 20 20 / 0.85);
+    clip-path: polygon(18px 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%, 0 18px);
+    z-index: -1;
+  }
+
+  /* What a tool that's out leaves behind: its outline painted on the board. */
+  .tag-shadow {
+    --tag-cut: 18px;
+    position: relative;
+    background:
+      linear-gradient(var(--color-board), var(--color-board)) padding-box,
+      repeating-linear-gradient(-45deg, var(--color-ink) 0 6px, transparent 6px 10px) border-box;
+    border: 3px solid transparent;
+    clip-path: polygon(var(--tag-cut) 0, calc(100% - var(--tag-cut)) 0, 100% var(--tag-cut), 100% 100%, 0 100%, 0 var(--tag-cut));
+  }
+
+  .swing {
+    transform-origin: 50% 16px;
+    transition: transform 0.5s var(--ease-swing);
+  }
+  .swing:hover,
+  .swing:focus-within {
+    transform: rotate(-2deg);
+  }
+
+  /* Press: hard-shadowed things sink into the board when you push them. */
+  .press {
+    box-shadow: var(--shadow-hard-sm);
+    transition:
+      transform 0.08s ease-out,
+      box-shadow 0.08s ease-out;
+  }
+  .press:hover {
+    box-shadow: var(--shadow-hard);
+    transform: translate(-1px, -1px);
+  }
+  .press:active {
+    box-shadow: 0 0 0 0 var(--color-ink);
+    transform: translate(2px, 2px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .swing,
+    .swing:hover,
+    .swing:focus-within,
+    .press,
+    .press:hover,
+    .press:active {
+      transition: none;
+      transform: none;
+    }
+  }
+
+  /* Rubber-stamp text: dates, counts, labels. */
+  .stamp {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  /* Sheet of paper: forms, tables, threads. */
+  .sheet {
+    background: var(--color-panel);
+    border: 2.5px solid var(--color-ink);
+    box-shadow: var(--shadow-hard);
+  }
+
+  /* Text painted straight onto the board: a flat backing per line so the holes don't fight it. */
+  .on-board {
+    background: var(--color-board);
+    padding: 0.05em 0.3em;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+}
+
+/* Date picker skin (react-day-picker), mapped onto the safety colours. */
+.rdp-root {
+  --rdp-accent-color: var(--color-ink);
+  --rdp-accent-background-color: var(--color-tag);
+  --rdp-range_start-color: var(--color-ink);
+  --rdp-range_end-color: var(--color-ink);
+  --rdp-range_start-date-background-color: var(--color-tag);
+  --rdp-range_end-date-background-color: var(--color-tag);
+  --rdp-range_middle-background-color: var(--color-tag-soft);
+  --rdp-range_middle-color: var(--color-ink);
+  --rdp-day-height: 40px;
+  --rdp-day-width: 40px;
+  --rdp-day_button-height: 38px;
+  --rdp-day_button-width: 38px;
+  --rdp-day_button-border-radius: 0;
+  --rdp-selected-border: 2px solid var(--color-ink);
+  --rdp-today-color: var(--color-brick);
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+}
+.rdp-root .rdp-caption_label {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.rdp-root .rdp-chevron {
+  fill: var(--color-ink);
+}
+.rdp-root .rdp-day.booked {
+  background-image: repeating-linear-gradient(-45deg, var(--color-brick-soft) 0 4px, transparent 4px 8px);
+  color: var(--color-ink-faint);
+  text-decoration: line-through;
+}
+.booked-swatch {
+  background-image: repeating-linear-gradient(-45deg, var(--color-brick-soft) 0 3px, var(--color-panel) 3px 6px);
+  box-shadow: inset 0 0 0 1.5px var(--color-ink);
+}
+.rdp-root .rdp-disabled:not(.booked) {
+  opacity: 0.35;
+}
+
+/* Clerk's modal, in the shop's colours. */
+.cl-card,
+.cl-modalContent .cl-card {
+  border: 2.5px solid var(--color-ink) !important;
+  box-shadow: var(--shadow-hard-lg) !important;
+  border-radius: 0 !important;
+}
