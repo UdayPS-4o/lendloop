@@ -332,7 +332,16 @@ describe("chat alerts (Convex → Slack/Discord, independent of n8n)", () => {
     t.run(async (ctx) => (await ctx.db.system.query("_scheduled_functions").collect()).filter((f) => f.name.includes("postToChat")));
 
   it("post once when an alert opens, not on every re-check", async () => {
-    process.env.ALERT_WEBHOOK_URL = "https://hooks.example.test/T000/B000";
+    const HOOK = "https://hooks.example.test/T000/B000";
+    process.env.ALERT_WEBHOOK_URL = HOOK;
+    const sent: { url: string; body: string }[] = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      sent.push({ url, body: init.body as string });
+      return new Response("ok", { status: 200 });
+    });
+    // Only count posts to the chat webhook: other scheduled work may also call fetch.
+    const posted = () => sent.filter((s) => s.url === HOOK);
+
     const t = convexTest(schema, modules);
     await t.mutation(internal.monitoring.check, {}); // no reminder run ever reported → alert opens
     await t.mutation(internal.monitoring.check, {});
@@ -340,15 +349,11 @@ describe("chat alerts (Convex → Slack/Discord, independent of n8n)", () => {
     expect(posts).toHaveLength(1);
     expect(posts[0].args[0]).toMatchObject({ kind: "reminder_workflow_silent" });
 
-    const sent: { url: string; body: string }[] = [];
-    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
-      sent.push({ url, body: init.body as string });
-      return new Response("ok", { status: 200 });
-    });
-    await t.action(internal.alertActions.postToChat, posts[0].args[0] as { kind: string; message: string });
-    expect(sent).toHaveLength(1);
-    expect(sent[0].url).toBe("https://hooks.example.test/T000/B000");
-    const body = JSON.parse(sent[0].body);
+    // The scheduled action runs on its own; wait for it to land.
+    await vi.waitFor(() => expect(posted()).toHaveLength(1));
+    await t.finishInProgressScheduledFunctions();
+    expect(posted()).toHaveLength(1);
+    const body = JSON.parse(posted()[0].body);
     expect(body.text).toContain("reminder_workflow_silent");
     expect(body.text).toContain("http://app.test/admin");
     expect(body.content).toBe(body.text); // Discord reads `content`, Slack reads `text`
