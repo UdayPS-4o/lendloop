@@ -25,7 +25,7 @@ const LEASE_MS = 60_000;
 const REQUEST_TIMEOUT_MS = 10_000;
 const RETRYABLE_4XX = new Set([408, 409, 425, 429]);
 
-/** Exponential backoff with full jitter: ~5s, 10s, 20s, 40s, 80s … capped at 15 min. */
+/** Exponential backoff with "equal jitter" (half fixed, half random): ~5s, 10s, 20s, 40s … capped at 15 min. */
 export function backoffMs(attempt: number, random = Math.random()): number {
   const base = Math.min(5_000 * 2 ** (attempt - 1), 15 * 60_000);
   return Math.round(base / 2 + (base / 2) * random);

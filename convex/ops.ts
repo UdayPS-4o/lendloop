@@ -3,9 +3,9 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { audit, verifyChain } from "./lib/audit";
-import { getChaos } from "./lib/chaos";
+import { chaosAllowed, getChaos } from "./lib/chaos";
 import { todayUtc } from "./lib/dates";
-import { invalid, notFound } from "./lib/errors";
+import { forbidden, invalid, notFound } from "./lib/errors";
 import { adminMutation, adminQuery, authorize } from "./lib/functions";
 import { N8N_PATHS, n8nUrl } from "./lib/n8n";
 import { publicName } from "./lib/people";
@@ -168,7 +168,7 @@ export const overview = adminQuery({
       })),
       alerts: alerts.map((a) => ({ _id: a._id, kind: a.kind, message: a.message, openedAt: a.openedAt, lastSeenAt: a.lastSeenAt })),
       security: securityByKind,
-      chaos: await getChaos(ctx),
+      chaos: { ...(await getChaos(ctx)), allowed: chaosAllowed() },
     };
   },
 });
@@ -287,6 +287,7 @@ export const setChaos = adminMutation({
   returns: v.null(),
   handler: async (ctx, { failureRate, corruptSignatures, minutes }) => {
     authorize(policy.configureChaos(ctx.actor));
+    if (minutes > 0 && !chaosAllowed()) throw forbidden("Failure injection is only available on demo deployments (DEMO_MODE=true).");
     if (failureRate < 0 || failureRate > 1) throw invalid("Failure rate must be between 0 and 1.");
     if (minutes < 0 || minutes > 60) throw invalid("Chaos can run for at most 60 minutes.");
     const value = { failureRate, corruptSignatures, expiresAt: Date.now() + minutes * 60_000 };

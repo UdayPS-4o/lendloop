@@ -9,7 +9,7 @@ const tool = { ownerId: "alice", status: "active" as const };
 const loan = { ownerId: "alice", borrowerId: "bob", status: "pending" as const };
 
 describe("permission matrix", () => {
-  // [action, actor, expected] — the table the docs are generated from.
+  // [action, actor, expected] — mirrored by the table in README.md.
   const cases: [string, () => boolean, boolean][] = [
     ["owner edits own listing", () => policy.updateTool(alice, tool), true],
     ["other user edits listing", () => policy.updateTool(bob, tool), false],

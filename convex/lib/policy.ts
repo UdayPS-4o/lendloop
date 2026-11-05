@@ -4,8 +4,8 @@ import type { LoanStatus, Role } from "./domain";
  * Authorization policy — the single source of truth for "who may do what".
  *
  * Pure functions over plain data, no database access, so they are trivially
- * unit-tested and the permission matrix in docs/PERMISSIONS.md is generated
- * from this file (scripts/gen-permissions.ts) and cannot drift from the code.
+ * unit-tested: tests/policy.test.ts pins the full permission matrix (the table
+ * in README.md mirrors it), so a rule can't change without a failing test.
  *
  * Principles
  * - Deny by default: every action has an explicit rule.

@@ -556,42 +556,48 @@ function Chaos({ chaos, now }: { chaos: Overview["chaos"]; now: number }) {
           </div>
         )}
       </div>
-      <div className="flex flex-wrap items-end gap-5 border-t border-dashed border-ink/20 px-5 py-4">
-        <label className="text-[13px]">
-          <span className="block font-semibold">Network failure rate · {rate}%</span>
-          <input type="range" min={0} max={100} step={10} value={rate} onChange={(e) => setRate(Number(e.target.value))} className="mt-1 w-48 accent-[var(--color-shop)]" />
-        </label>
-        <label className="inline-flex items-center gap-2 text-[13px] font-semibold">
-          <input type="checkbox" checked={corrupt} onChange={(e) => setCorrupt(e.target.checked)} className="size-4 accent-[var(--color-brick)]" />
-          Corrupt signatures
-        </label>
-        <label className="text-[13px]">
-          <span className="block font-semibold">For</span>
-          <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className="mt-1 h-8 rounded-lg border border-line bg-panel px-2 text-[13px]">
-            {[5, 10, 30, 60].map((m) => (
-              <option key={m} value={m}>
-                {m} minutes
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="ml-auto flex gap-2">
-          {active && (
-            <Button size="sm" variant="secondary" loading={pending === "off"} onClick={() => run("off", () => setChaos({ failureRate: 0, corruptSignatures: false, minutes: 0 }), "Chaos off")}>
-              Turn off
+      {!chaos.allowed ? (
+        <p className="border-t border-dashed border-ink/20 px-5 py-4 text-[13px] text-ink-soft">
+          Off on this deployment. Failure injection only runs where <code className="font-mono text-[12px]">DEMO_MODE=true</code>, never in production.
+        </p>
+      ) : (
+        <div className="flex flex-wrap items-end gap-5 border-t border-dashed border-ink/20 px-5 py-4">
+          <label className="text-[13px]">
+            <span className="block font-semibold">Network failure rate · {rate}%</span>
+            <input type="range" min={0} max={100} step={10} value={rate} onChange={(e) => setRate(Number(e.target.value))} className="mt-1 w-48 accent-[var(--color-shop)]" />
+          </label>
+          <label className="inline-flex items-center gap-2 text-[13px] font-semibold">
+            <input type="checkbox" checked={corrupt} onChange={(e) => setCorrupt(e.target.checked)} className="size-4 accent-[var(--color-brick)]" />
+            Corrupt signatures
+          </label>
+          <label className="text-[13px]">
+            <span className="block font-semibold">For</span>
+            <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className="mt-1 h-8 rounded-lg border border-line bg-panel px-2 text-[13px]">
+              {[5, 10, 30, 60].map((m) => (
+                <option key={m} value={m}>
+                  {m} minutes
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="ml-auto flex gap-2">
+            {active && (
+              <Button size="sm" variant="secondary" loading={pending === "off"} onClick={() => run("off", () => setChaos({ failureRate: 0, corruptSignatures: false, minutes: 0 }), "Chaos off")}>
+                Turn off
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="danger"
+              disabled={rate === 0 && !corrupt}
+              loading={pending === "on"}
+              onClick={() => run("on", () => setChaos({ failureRate: rate / 100, corruptSignatures: corrupt, minutes }), `Chaos on for ${minutes} minutes`)}
+            >
+              {active ? "Update" : "Start chaos"}
             </Button>
-          )}
-          <Button
-            size="sm"
-            variant="danger"
-            disabled={rate === 0 && !corrupt}
-            loading={pending === "on"}
-            onClick={() => run("on", () => setChaos({ failureRate: rate / 100, corruptSignatures: corrupt, minutes }), `Chaos on for ${minutes} minutes`)}
-          >
-            {active ? "Update" : "Start chaos"}
-          </Button>
+          </div>
         </div>
-      </div>
+      )}
     </section>
   );
 }

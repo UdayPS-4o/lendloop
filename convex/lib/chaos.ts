@@ -14,7 +14,11 @@ export type ChaosConfig = {
 
 export const NO_CHAOS: ChaosConfig = { failureRate: 0, corruptSignatures: false, expiresAt: 0 };
 
+/** Only on deployments that opted into demo tooling — never in production. */
+export const chaosAllowed = () => process.env.DEMO_MODE === "true";
+
 export async function getChaos(ctx: QueryCtx): Promise<ChaosConfig> {
+  if (!chaosAllowed()) return NO_CHAOS;
   const row = await ctx.db
     .query("settings")
     .withIndex("by_key", (q) => q.eq("key", "chaos"))

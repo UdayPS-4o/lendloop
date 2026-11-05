@@ -8,7 +8,6 @@ import { appError } from "./errors";
 export const RATE_LIMITS = {
   createTool: { max: 10, windowMs: 60 * 60 * 1000 },
   requestLoan: { max: 15, windowMs: 60 * 60 * 1000 },
-  aiPlanner: { max: 8, windowMs: 60 * 60 * 1000 },
 } as const;
 
 export async function enforceRateLimit(

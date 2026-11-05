@@ -3,14 +3,23 @@
  *
  *   npm run setup                 # first run: generate secrets, configure both sides
  *   npm run setup                 # again: idempotent, keeps existing secrets
- *   npm run setup -- --rotate     # rotate signing keys with zero downtime
+ *   npm run setup -- --rotate     # rotate signing keys with zero downtime (see below)
  *   npm run setup -- --dry-run    # show what would change, secrets masked
  *   npm run setup -- --n8n-url=https://n8n.example.com   # Convex cloud → public n8n
  *
  * Writes n8n/.env (git-ignored, mode 600) and sets the matching Convex
  * deployment env vars. Secrets are never printed and never written anywhere
- * else. Rotation prepends a new key on both sides (new key signs, old key
- * still verifies); run with --drop-old-keys after the old one has drained.
+ * else.
+ *
+ * Rotation, in three steps, with no window where a signature is rejected:
+ *   1. --rotate          prepend a new key to both keyrings. Convex starts
+ *                        *accepting* n8n's new key at once but keeps *signing*
+ *                        events with the old one, because n8n doesn't know the
+ *                        new key until it restarts.
+ *   2. docker compose restart n8n, then `npm run setup` again: n8n now accepts
+ *                        both, so Convex switches to signing with the new key.
+ *   3. --drop-old-keys   once in-flight requests have drained (minutes), then
+ *                        restart n8n once more.
  */
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -75,6 +84,9 @@ const appUrl = args.get("app-url") ?? "http://localhost:3000";
 // --- 2. Secrets: keep, generate or rotate ----------------------------------
 const existing = readEnvFile(N8N_ENV);
 const rotate = args.has("rotate") || args.has("drop-old-keys");
+const previousEventsKeys = existing.get("LENDLOOP_EVENTS_SIGNING_KEYS");
+// Step 1 of a rotation: Convex keeps signing events with the key n8n already knows.
+const holdEventsKey = args.has("rotate") && !args.has("drop-old-keys") && !!previousEventsKeys;
 const env = new Map(readEnvFile(N8N_ENV_EXAMPLE));
 for (const [k, v] of existing) env.set(k, v);
 
@@ -99,7 +111,7 @@ const body = header + rendered.replace(/^# n8n container environment[\s\S]*?\n\n
 const convexVars: [string, string][] = [
   ["N8N_BASE_URL", n8nUrl],
   ["N8N_WEBHOOK_TOKEN", env.get("LENDLOOP_WEBHOOK_TOKEN")!],
-  ["N8N_EVENTS_SIGNING_KEYS", env.get("LENDLOOP_EVENTS_SIGNING_KEYS")!],
+  ["N8N_EVENTS_SIGNING_KEYS", holdEventsKey ? previousEventsKeys! : env.get("LENDLOOP_EVENTS_SIGNING_KEYS")!],
   ["N8N_CALLBACK_SIGNING_KEYS", env.get("LENDLOOP_CALLBACK_SIGNING_KEYS")!],
   ["APP_URL", appUrl],
   ...(isLocalConvex ? ([["DEMO_MODE", "true"]] as [string, string][]) : []),
@@ -134,4 +146,8 @@ if (!issuer.stdout?.trim()) {
   console.warn("! CLERK_JWT_ISSUER_DOMAIN isn't set on Convex yet. Clerk Dashboard → Integrations → Convex → copy the Frontend API URL, then:\n    npx convex env set CLERK_JWT_ISSUER_DOMAIN https://<your-app>.clerk.accounts.dev");
 }
 
-console.log(`\nNext:\n  docker compose up -d     # n8n imports the workflows and credentials on start${rotate ? "\n  docker compose restart n8n   # pick up the rotated keys" : ""}\n  npm run dev`);
+if (holdEventsKey) {
+  console.log("\nRotation step 1 done. Convex accepts the new n8n key; it keeps signing events with the old key until n8n knows the new one.\nNext:\n  docker compose restart n8n   # n8n picks up the new keys (and still accepts the old)\n  npm run setup                # Convex switches to signing with the new key\n  npm run setup -- --drop-old-keys && docker compose restart n8n   # a few minutes later");
+} else {
+  console.log(`\nNext:\n  docker compose up -d     # n8n imports the workflows and credentials on start${rotate ? "\n  docker compose restart n8n   # pick up the new keyring" : ""}\n  npm run dev`);
+}

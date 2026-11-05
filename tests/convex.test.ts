@@ -132,6 +132,23 @@ describe("role-based access, enforced in Convex", () => {
     const people = await admin.query(api.admin.users, {});
     expect(people.find((p) => p._id === alice.id)).toMatchObject({ trustedLender: true, email: "a••••e@example.com" });
   });
+
+  it("failure injection is admin-only and refused outside demo deployments", async () => {
+    const { bob, admin } = await setup();
+    const on = { failureRate: 0.5, corruptSignatures: false, minutes: 5 };
+    delete process.env.DEMO_MODE;
+    expect(await code(admin.mutation(api.ops.setChaos, on))).toBe("FORBIDDEN");
+    expect((await admin.query(api.ops.overview, {})).chaos).toMatchObject({ allowed: false, failureRate: 0 });
+
+    process.env.DEMO_MODE = "true";
+    try {
+      expect(await code(bob.mutation(api.ops.setChaos, on))).toBe("FORBIDDEN");
+      await admin.mutation(api.ops.setChaos, on);
+      expect((await admin.query(api.ops.overview, {})).chaos).toMatchObject({ allowed: true, failureRate: 0.5 });
+    } finally {
+      delete process.env.DEMO_MODE;
+    }
+  });
 });
 
 describe("booking rules", () => {
