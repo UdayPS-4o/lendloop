@@ -9,8 +9,10 @@ This covers what LendLoop protects, who it protects it from, and where each cont
 | Members' contact details (email, full name) | Doxxing and spam; neighbours shouldn't be able to harvest each other |
 | Who borrows what, when | Reveals when someone's away from home, or that they own a pressure washer worth stealing |
 | Loan state (approved / returned) | Disputes between neighbours; must not be forgeable |
+| Loan chats and pickup notes | "The key's under the mat", "we're away until the 14th" |
+| Who's a member | The door: approvals, suspensions and the invite link decide who can see the board at all |
 | Integration secrets (signing keys, webhook token, SMTP password, `N8N_ENCRYPTION_KEY`) | Anyone who has them can send email as LendLoop or rewrite reminder state |
-| Admin powers | Removing listings, badges, seeing all loans |
+| Admin powers | Removing listings, suspending people, letting people in, badges, seeing all loans |
 | The audit trail | It's how we answer "who did this?", so it has to hold up when someone wants it not to |
 
 ## 2. Trust boundaries
@@ -36,13 +38,17 @@ Next.js is *not* a trust boundary. `proxy.ts` only redirects signed-out visitors
 
 | Threat | Mitigation | Where |
 |---|---|---|
-| Calling a function while signed out | Every public function is built from `userQuery`/`userMutation`/`adminQuery`/`adminMutation`. The only exception is `tools.listPublic`, which returns name + category only. | `convex/lib/functions.ts` |
+| Calling a function while signed out | Every public function is built from `userQuery`/`userMutation`/`adminQuery`/`adminMutation`. The exceptions are `tools.listPublic` (name + category only), `community.publicInfo` (name, tagline, rules) and `users.me` (returns `null` when signed out). | `convex/lib/functions.ts` |
+| Using the board without being let in | `userQuery`/`userMutation` require an *active* member, so someone who's new, waiting, turned down, suspended or gone gets `NOT_A_MEMBER` from every board function, not just a hidden page. | `convex/lib/functions.ts`, `tests/community.test.ts` |
+| Guessing the invite code | 16 characters from a 31-symbol alphabet (about 79 bits), generated with rejection sampling, compared in constant time, and join attempts are rate-limited (10 an hour). Rotating the code revokes every old link at once. | `convex/lib/community.ts`, `users.join` |
 | Reading or changing someone else's loan or listing (IDOR) | Per-resource check in one pure policy table. "Doesn't exist" and "not yours" both return `NOT_FOUND`, so ids can't be probed. | `convex/lib/policy.ts`, `tests/policy.test.ts`, `tests/convex.test.ts` |
-| Privilege escalation | Roles can't be changed from the app at all: only `internal.users.setRole`, which needs a deploy key. Admins can't act *as* users (approve, edit) and can't badge themselves. | `convex/users.ts`, `policy.setTrustedLender` |
+| Privilege escalation | The app can only *promote*: an admin can make an active member an admin (audited). Nothing in the app demotes, so a hijacked admin session can't lock the real admins out; that takes `internal.users.setRole` and a deploy key. `ADMIN_EMAILS` only trusts addresses Clerk has verified. Admins can't act *as* users (approve, edit), can't badge themselves, and can't suspend themselves or each other. | `convex/members.ts`, `convex/users.ts`, `convex/lib/policy.ts` |
 | Illegal state changes (approve a returned loan, return a pending one) | Explicit state machine; any transition not listed is rejected whoever asks. The UI renders the server's capability list instead of re-deriving it. | `convex/lib/loanMachine.ts`, `loans.capabilities` |
 | Double-booking via a race | Convex mutations are serialisable. Approval re-checks overlaps and auto-declines clashing requests in the same transaction. | `loans.approve` |
 | Mass assignment or junk fields | Every function declares strict `args` validators; length limits on every text field. | `convex/lib/validators.ts`, `LIMITS` in `convex/lib/domain.ts` |
-| Spam (listing floods, request floods) | Fixed-window rate limits per user: 10 listings per hour, 15 requests per hour. Booking limits: no past dates, ≤ 30 days, ≤ 180 days ahead. | `convex/lib/rateLimit.ts`, `loans.request` |
+| Reading someone else's chat or pickup note | A loan's chat is visible only to its lender and borrower; admins can't read it either. The pickup note shows only to the owner, and to the borrower once the request is approved. Both answer `NOT_FOUND` otherwise. | `policy.readMessages`, `policy.viewPickupNote` |
+| Uploading something that isn't a photo, or a huge one | The browser resizes to WebP, which also drops EXIF and GPS. The server doesn't trust that: type and size come from storage metadata (JPEG, PNG or WebP, at most 2 MB), rejects are deleted, uploads never attached are swept after a day, and a replaced or removed photo is deleted at once. | `tools.setPhoto`, `monitoring.prune` |
+| Spam (listing, request, chat and report floods) | Fixed-window rate limits per user: 10 listings, 15 requests, 40 messages, 30 photo uploads and 10 join attempts an hour; 10 reports a day. Booking limits: no past dates, ≤ 30 days, ≤ 180 days ahead. | `convex/lib/rateLimit.ts` |
 | XSS | React escaping; no `dangerouslySetInnerHTML` anywhere. The CSP is derived from the real Clerk and Convex hosts, enforced in production with `object-src 'none'` and `base-uri 'self'`. | `next.config.ts` |
 | Clickjacking | `frame-ancestors 'none'` + `X-Frame-Options: DENY` | `next.config.ts` |
 | CSRF | Not applicable to data: Convex calls carry a bearer JWT over a WebSocket, not ambient cookies. `form-action 'self'` covers the rest. | — |
@@ -78,7 +84,7 @@ Next.js is *not* a trust boundary. `proxy.ts` only redirects signed-out visitors
 | Execution data holding personal data | Successful executions aren't saved (`saveDataSuccessExecution: none`, enforced by the linter). Failed ones are pruned after 7 days. Error reports sent to Convex have emails scrubbed and are length-capped. | `docker-compose.yml`, `n8n/src/code/errors/build-report.js` |
 | Code nodes as a way out | Only `require('crypto')` is allowed (`NODE_FUNCTION_ALLOW_BUILTIN=crypto`, no external modules). The linter bans `fetch` / `$http` / `helpers.httpRequest`, so all network I/O goes through HTTP Request nodes with retries and timeouts. Task runner timeout is 60 s. | `docker-compose.yml`, linter |
 | Someone edits a workflow in the UI and drops the signature check | The repo is the source of truth: workflows are re-imported on every start. CI checks the exports match the sources (`n8n:check`) and the security policy (`n8n:lint`): webhooks must use header auth, raw body and respond-after-verify, and the first node after a webhook must call `verify(`. | `n8n/src/build.ts`, linter |
-| Editor exposed to the network | Ports bound to `127.0.0.1` locally. In production only `/webhook/*` is public; the editor sits behind SSO/VPN (see [PRODUCTION.md](PRODUCTION.md)). | `docker-compose.yml` |
+| Editor exposed to the network | Ports bound to `127.0.0.1`. On the production server, Caddy forwards only the two LendLoop webhook paths and `/healthz`, caps their bodies at 64 KB, and answers 404 to everything else, the editor and REST API included. Admins reach the editor through an SSH tunnel. | `docker-compose.yml`, `deploy/` |
 | Phone-home | Diagnostics, version notifications, templates, personalisation, the MCP registry and promotions modules are all disabled. | `docker-compose.yml` |
 
 ### Email
@@ -99,21 +105,25 @@ Next.js is *not* a trust boundary. `proxy.ts` only redirects signed-out visitors
 
 ### Supply chain and repository
 
-- `npm ci` from the lockfile in CI; Docker images are pinned (`n8nio/n8n:2.46.6`, `axllent/mailpit:v1.33`).
-- `.env*` (except examples), `n8n/.env`, `.convex/`, `.clerk/` and `*.pem` are git-ignored. `npm run setup` writes `n8n/.env` with mode 600 and never prints a secret: `--dry-run` shows key ids and lengths only.
+- `npm ci` from the lockfile in CI; Docker images are pinned (`n8nio/n8n:2.46.6`, `axllent/mailpit:v1.33`, `postgres:17-alpine`, `caddy:2.10-alpine`), and each can be overridden with a digest.
+- `.env*` (except examples, so `n8n/.env` and `deploy/.env` too), `.convex/`, `.clerk/` and `*.pem` are git-ignored. `npm run setup` writes the env file with mode 600, hands values to the Convex CLI on stdin (never in the process list), and never prints a secret: `--dry-run` shows key ids and lengths only.
 
 ## 4. Data inventory and retention
 
-Personal data lives in exactly one table, `users`. Everything else holds ids.
+Contact details (name, email) live in exactly one table, `users`. Free text people write lives with the thing it's about, behind the same policy. Everything else holds ids.
 
 | Table | Personal data | Who can read it | Retention |
 |---|---|---|---|
-| `users` | name, email, avatar URL (synced from Clerk on sign-in) | The user. Others see "First L."; admins see a masked email. | Life of the account (production: deleted on account deletion, see GDPR below) |
-| `tools` | Free-text description written by the owner | Signed-in users; public page shows name + category only | Kept while listed. Removed listings stay for loan history. |
-| `loans` | Request message, decision note (free text) | Owner, borrower, admins | Kept as the lending record (production: anonymise after 24 months) |
+| `users` | name, email, avatar URL (from Clerk), area ("Elm St, north end"), join note, the reason an admin gave, email preferences | The user. Neighbours see "First L." and the area; admins see a masked email and the join note. | Life of the account; erased on account deletion |
+| `community` | A contact email for the admins (meant to be a shared inbox) | Shown to people turned down or suspended | Until changed |
+| `tools` | Description, photo, pickup note (written by the owner) | Members; the pickup note only to the owner and an approved borrower; the public page shows name + category only | While listed. A removed listing loses its photo and pickup note at once; the row stays for loan history. |
+| `loans` | Request message, decision note | Owner, borrower, admins | Kept as the lending record (next: anonymise after 24 months) |
+| `loanMessages` | The chat between lender and borrower | Those two only | 180 days after the loan closes; your own messages go when you delete your account |
+| `reports` | The reason (a fixed list) and an optional note | The reporter and admins | Kept for moderation history; the note is erased if the reporter deletes their account |
+| `_storage` | Listing photos (re-encoded, no EXIF/GPS) | Members, via unguessable URLs | Deleted with the listing or on replacement; never-attached uploads swept after a day |
 | `outbox`, `deliveryAttempts` | None: ids, status codes, latency, a truncated error | Admins | Attempts pruned after 30 days |
 | `reminders`, `workflowRuns` | None: ids, dates, counts | Admins (and the loan's parties see the timeline) | Kept with the loan |
-| `workflowFailures` | None: email addresses are scrubbed by n8n before sending | Admins | Until acknowledged; production: prune 90 days after |
+| `workflowFailures` | None: email addresses are scrubbed by n8n before sending | Admins | Until acknowledged; next: prune 90 days after |
 | `securityEvents` | None: kind, endpoint, per-minute count | Admins | 30 days |
 | `alerts`, `settings` | None | Admins | Small, bounded |
 | `rateLimits` | None: `name:userId` keys | Nobody (internal) | 1 day |
@@ -126,23 +136,29 @@ Retention runs daily at 03:17 UTC (`monitoring.prune`, in batches).
 | Processor | What it receives | Why |
 |---|---|---|
 | **Clerk** | Sign-in identity (email, name, OAuth profile) | Authentication. Clerk is the source; we keep a copy of name and email. |
-| **n8n** | Per notification: recipient first name + email, actor first name, tool name, dates, loan URL, event and trace ids. Per reminder: borrower first name + email, tool name, due date, days overdue, loan URL, idempotency key. | Composing and sending the email. Nothing is stored after a successful execution. |
+| **n8n** | Per notification: recipient first name + email, actor first name, community name, tool name, dates, a link, event and trace ids. Per reminder: borrower first name + email, tool name, due date, days overdue, loan URL, idempotency key. | Composing and sending the email. Nothing is stored after a successful execution. |
+| **Slack / Discord** (optional) | Alert text: the alert kind and counts, and a link to the admin page | Telling an admin something's wrong |
 | **SMTP provider** | The rendered email | Delivery |
 
-Never sent: surnames, the counterparty's email, request messages, decline notes, phone numbers, addresses. `tests/convex.test.ts` asserts the outbound payload carries no free text and no actor email. `convex/lib/events.ts` holds the whole contract, and its type is the documentation.
+Never sent: surnames, the counterparty's email, request messages, decline notes, chat messages, join notes, report notes, pickup notes, areas, phone numbers. `tests/convex.test.ts` asserts the outbound payload carries no free text and no actor email. `convex/lib/events.ts` holds the whole contract, and its type is the documentation.
 
-### Data-subject requests (production)
+### Data-subject requests
 
-Because PII is in one table, **export** is "the `users` row + their tools and loans", and **erasure** is "delete the `users` row, replace the name in loans with 'Former member', drop free-text fields". The audit log keeps working because it only ever held ids. Both are small internal mutations; they aren't built yet. See [PRODUCTION.md](PRODUCTION.md#privacy-and-compliance).
+Both are self-service in **Settings**, so nobody has to email an admin:
+
+- **Export** (`account.exportData`) downloads a JSON file: profile, listings, loans in both directions with dates and status, the messages you wrote, and the reports you filed. Counterparts appear as "First L.", never with contact details. Rate-limited to 5 an hour.
+- **Delete** (`account.deleteAccount`, confirmed by typing DELETE) waits until no tool is out in either direction, and refuses for the last admin. Then it takes the listings down, cancels upcoming requests (the other person is told), deletes the messages you wrote, erases name, email, area, avatar, join note, reasons and report notes, and leaves the user row as "Former neighbour", so the other side's loan history and the audit chain still hold. With `CLERK_SECRET_KEY` set, the Clerk sign-in is deleted too. The audit entry records counts only.
+
+`tests/community.test.ts` covers both, including that an export never contains anyone else's email.
 
 ## 5. Key management runbook
 
 | Secret | Lives in | Rotate how |
 |---|---|---|
 | Both signing keyrings: `N8N_EVENTS_SIGNING_KEYS` ⇄ `LENDLOOP_EVENTS_SIGNING_KEYS` and `N8N_CALLBACK_SIGNING_KEYS` ⇄ `LENDLOOP_CALLBACK_SIGNING_KEYS` | Convex env / n8n env | Three steps, no rejected signature at any point (below) |
-| `N8N_WEBHOOK_TOKEN` / `LENDLOOP_WEBHOOK_TOKEN` | Convex env / n8n credential | Remove the line from `n8n/.env`, re-run setup, restart n8n. Events sent between the two get `401`, are dead-lettered, and are replayed from the control room. Production: accept two tokens during the switch. |
+| `N8N_WEBHOOK_TOKEN` / `LENDLOOP_WEBHOOK_TOKEN` | Convex env / n8n credential | Remove the line from `n8n/.env` (`deploy/.env` in production), re-run setup, then `docker compose up -d n8n`. Events sent between the two get `401`, are dead-lettered, and are replayed from the control room. Production: accept two tokens during the switch. |
 | `N8N_ENCRYPTION_KEY` | n8n env | Not rotated by setup. Changing it makes existing n8n credentials unreadable; re-provisioning them from env on restart recovers. |
-| SMTP password | n8n env → n8n credential | At the provider, then update env and restart. |
+| SMTP password | n8n env → n8n credential | At the provider, then update the env file and `docker compose up -d n8n`. |
 | Clerk keys | `.env.local` / hosting env | Clerk dashboard |
 
 **Rotating the signing keys**
@@ -154,10 +170,10 @@ npm run setup -- --rotate
 Step 1. A new key goes at the front of both keyrings. Convex accepts n8n's new callback key at once, but keeps *signing* events with the old key, because n8n doesn't know the new one yet.
 
 ```bash
-docker compose restart n8n
+docker compose up -d n8n
 ```
 
-Step 2. n8n now signs with the new key and accepts both. Run setup again so Convex switches to signing with the new key:
+Step 2. n8n is recreated with the new env, so it now signs with the new key and accepts both. (`docker compose restart` would keep the container's old environment, and with it the old keys.) Run setup again so Convex switches to signing with the new key:
 
 ```bash
 npm run setup
@@ -170,8 +186,10 @@ npm run setup -- --drop-old-keys
 ```
 
 ```bash
-docker compose restart n8n
+docker compose up -d n8n
 ```
+
+In production, add `--prod` and the same URL flags to each setup run, and copy `deploy/.env` to the server before each `docker compose up -d n8n` ([DEPLOY.md](DEPLOY.md#rotating-keys)).
 
 At every point, each side accepts whatever key the other side is signing with. The control room's **Wiring** panel shows which key *ids* are live on each side (never the secrets), so a half-finished rotation is visible at a glance.
 
@@ -179,7 +197,7 @@ At every point, each side accepts whatever key the other side is signing with. T
 
 - **Clock skew.** Signatures fail if n8n's and Convex's clocks drift by more than 5 minutes. NTP on the n8n host is assumed, and failures show up as `stale` in the control room.
 - **No WAF or edge rate limiting** in front of n8n's public webhooks locally. In production, put the reverse proxy's rate limits in front. The bearer check is cheap, but it still uses an n8n worker.
-- **Email verification** is delegated to Clerk's sign-up settings; the app doesn't re-check `email_verified`.
+- **Email verification** is Clerk's sign-up setting. The app checks `email_verified` itself only where it grants power: an `ADMIN_EMAILS` address becomes admin only if Clerk says it's verified.
 - **Admin MFA** is a Clerk setting and should be required for admins in production.
 - **The audit chain** catches tampering but doesn't prevent it without an external anchor (planned).
 - **Single tenant.** One neighbourhood per deployment; multi-tenancy is in [PRODUCTION.md](PRODUCTION.md#scale-and-multi-tenancy).

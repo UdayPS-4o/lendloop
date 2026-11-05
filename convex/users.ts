@@ -272,12 +272,13 @@ function addOneDay(date: string) {
 }
 
 /**
- * Role changes are deliberately NOT exposed to the app. Only someone holding
- * a deploy key can run this:
+ * Any role change, demotion included, by someone holding the deploy key:
  *
- *   npx convex run users:setRole '{"email":"you@example.com","role":"admin"}'
+ *   npx convex run --prod users:setRole '{"email":"them@example.com","role":"user"}'
  *
- * so no client bug, XSS or compromised admin session can mint new admins.
+ * The app itself only ever promotes (members.makeAdmin: admin-only, active
+ * members only, audited). Demotion stays out of the app on purpose, so a
+ * compromised admin session can't lock the real admins out.
  */
 export const setRole = internalMutation({
   args: { email: v.string(), role: vRole },

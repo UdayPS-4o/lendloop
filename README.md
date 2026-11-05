@@ -4,7 +4,9 @@
 
 Next.js 16 (App Router) · Clerk · Convex · n8n (Docker) · TypeScript end to end.
 
-![The board: every tool hangs on a peg; a dashed outline means it's out on loan](docs/screenshots/board.png)
+**Running it for your own street?** [docs/DEPLOY.md](docs/DEPLOY.md) takes you from nothing to a live, invite-only library in about an hour, on free tiers plus one small server.
+
+![The board: every tool is a tag on the pegboard; an ON LOAN stamp means it's out](docs/screenshots/board.png)
 
 ---
 
@@ -17,10 +19,10 @@ Next.js 16 (App Router) · Clerk · Convex · n8n (Docker) · TypeScript end to 
 - [Security and data minimisation](#security-and-data-minimisation)
 - [Environment variables](#environment-variables)
 - [Testing and CI](#testing-and-ci)
-- [What I'd change for production](#what-id-change-for-production)
+- [Running it for real, and at scale](#running-it-for-real-and-at-scale)
 - [Trade-offs and known limits](#trade-offs-and-known-limits)
 
-Deep dives: [docs/SECURITY.md](docs/SECURITY.md) (threat model, data inventory) · [docs/PRODUCTION.md](docs/PRODUCTION.md) (production plan).
+Deep dives: [docs/DEPLOY.md](docs/DEPLOY.md) (runbook for a real community) · [docs/SECURITY.md](docs/SECURITY.md) (threat model, data inventory) · [docs/PRODUCTION.md](docs/PRODUCTION.md) (the plan beyond one neighbourhood).
 
 ## What's in the box
 
@@ -41,6 +43,22 @@ Deep dives: [docs/SECURITY.md](docs/SECURITY.md) (threat model, data inventory) 
 
 ![Public page: live, read-only, name and category only](docs/screenshots/landing.png)
 
+**What a real community needs on day one.** The brief stops at "users and admins". Running a library for actual neighbours needs a door, some rules and a way to sort things out:
+
+- **A door with a doorman.** New sign-ups accept the house rules and wait in an approval queue, or walk straight in if the admins choose *Anyone can join*. An invite link skips the queue and can be replaced the moment it leaks. Turned-down and suspended people see the admin's reason (required for a suspension) and the community's contact address, never a blank screen.
+- **First admin without a database console.** `ADMIN_EMAILS` makes a *verified* address an admin at first sign-in. Admins can appoint co-admins in the app; removing one takes the deploy key, so a hijacked admin session can't lock the real admins out.
+- **Agreeing on the pickup.** Each loan has a private chat between lender and borrower (admins can't read it) and a pickup note on the listing that only an approved borrower sees ("side gate, it's on the left shelf"). New-message emails carry a link, never the message.
+- **Photos** on listings. They're resized to WebP in the browser, which also strips EXIF and GPS, then the server checks type and size from storage metadata.
+- **Trust you can see.** Neighbour profiles show times lent, times borrowed and on-time returns, plus the admin-granted *Trusted lender* badge.
+- **Sorting things out.** Anyone can report a listing or a neighbour. Admins work a reports queue, remove listings with a reason, and suspend people. Suspension takes their listings down and cancels bookings that haven't started; loans already out stay open, so tools still come home.
+- **People's data stays theirs.** Each person picks which emails they get, downloads everything held about them as JSON, or deletes their account. Deletion erases the personal data, keeps the other person's loan history intact as "Former neighbour", and deletes the Clerk sign-in too (when `CLERK_SECRET_KEY` is set on Convex).
+- **A clock that matches the street.** `LENDLOOP_TIMEZONE` decides when "today" starts, when a tool is overdue and when the 09:00 reminders go out. n8n and Convex are set from the same value.
+- **Retention on a schedule.** Delivery logs and security events go after 30 days, loan chats 180 days after the loan ends, photo uploads never attached to a listing once they're a day old. The audit log stays.
+- **Installable.** A web app manifest and icons, so it lives on a phone's home screen. Plain-language privacy and house-rules pages.
+- **A production stack in the repo.** `deploy/` runs n8n on Postgres behind Caddy with automatic TLS. Only the two webhooks and `/healthz` are public; the editor is reachable through an SSH tunnel only. `npm run setup -- --prod` generates every secret for it. Convex sends its own alerts to Slack or Discord, so even "n8n has gone quiet" reaches a person.
+
+![The join queue: a newcomer's area and note, with Let them in or Turn down](docs/screenshots/people.png)
+
 **Beyond the brief.** The brief says "minimal", so the extras are mostly ones you'd hit in week two of running this for real.
 
 - **Transactional outbox.** A loan change and its notification commit in the same Convex transaction. A notification can't get lost when the change commits, and can't go out when the change rolls back. Delivery runs on leases with jittered backoff, a sweeper and a dead-letter queue.
@@ -57,13 +75,16 @@ Deep dives: [docs/SECURITY.md](docs/SECURITY.md) (threat model, data inventory) 
 - **Data minimisation as a contract.** Emails are *pointers, not copies*. n8n gets first names, the recipient's email address, a tool name, dates and a link back, and nothing else. The test suite pins this.
 - **One-command wiring** (`npm run setup`): it generates every secret, writes `n8n/.env` (mode 600) and configures Convex. `--rotate` rotates keys with no downtime.
 - **A workflow policy linter in CI.** If a workflow edited in the n8n UI and re-exported drops a security property (signature check, retries, error workflow, no literal secrets…), the build fails.
-- **63 tests** covering:
+- **89 tests** covering:
   - the permission matrix
   - the state machine
   - signing in both directions, *including the actual n8n Code nodes*
   - RBAC through real Convex functions
+  - membership, invites, suspension and co-admins
+  - loan chats, reports, data export and deletion, retention
   - outbox retry and dead-lettering
   - reminder lease idempotency
+  - chat alerts
   - audit tamper detection
 
 ![Admin control room](docs/screenshots/control-room.png)
@@ -90,10 +111,10 @@ npx convex dev
 npx convex env set CLERK_JWT_ISSUER_DOMAIN https://<your-app>.clerk.accounts.dev
 ```
 
-**3. Wire Convex ⇄ n8n.** This generates every secret, writes `n8n/.env` and sets the matching Convex env vars:
+**3. Wire Convex ⇄ n8n.** This generates every secret, writes `n8n/.env` and sets the matching Convex env vars. `--admin-email` makes that address the first admin when it signs in:
 
 ```bash
-npm run setup
+npm run setup -- --admin-email=you@example.com
 ```
 
 **4. Start n8n and Mailpit.** n8n imports and publishes the workflows and credentials on start.
@@ -118,25 +139,21 @@ npm run dev
 
 ## A five-minute tour
 
-Sign in once so your user exists, then seed some neighbours. Seeding is demo mode only (`DEMO_MODE=true`, which setup turns on for local deployments) and only runs on an empty deployment.
+Sign in once with the address you gave `--admin-email`, so your user exists as an admin. Then seed a neighbourhood: a community name and house rules, five neighbours with tools, loans in every state, a chat, and someone waiting at the door. Seeding is demo mode only (`DEMO_MODE=true`, which setup turns on for local deployments) and only runs on an empty deployment.
 
 ```bash
 npx convex run demo:seed '{"you":"you@example.com"}'
 ```
 
-```bash
-npx convex run users:setRole '{"email":"you@example.com","role":"admin"}'
-```
+Forgot `--admin-email`? Run `npx convex run users:setRole '{"email":"you@example.com","role":"admin"}'`.
 
-Role changes are deliberately **not** an app action: they take a deploy key, so no UI bug can escalate privileges.
-
-1. **Board** (`/board`). Filter by category. A dashed outline marks a tool that's out on loan; each card says when it's due back.
+1. **Board** (`/board`). Filter by category. An *On loan* stamp marks a tool that's out, and the card says when it's due back.
 2. **Borrow something.** Open a tool and pick a range on the calendar. Booked days are struck out, and the 30-day and 180-days-ahead limits are enforced on both client and server. Send the request, and the lender's email shows up in Mailpit a second later.
    ![Requesting a date range](docs/screenshots/tool.png)
 3. **Incoming** (`/incoming`). Approve one of the seeded requests. Overlapping pending requests are auto-declined *in the same transaction*, and every affected borrower is notified.
    ![Incoming requests](docs/screenshots/incoming.png)
 4. **Loan detail.** The timeline merges loan history with automation activity: notifications sent, confirmed by n8n, and reminders. The `ref` matches the footer of the email.
-   ![Loan timeline](docs/screenshots/loan-timeline.png)
+   ![Loan page: the tag, the private pickup note, the chat between the two of them, and the timeline with the overdue reminder n8n just sent](docs/screenshots/loan-timeline.png)
 5. **Overdue reminders.** The seed made you a day late returning a lawn aerator. In `/admin`, press **Run reminders now** (or wait for 09:00). The reminder lands in Mailpit and the run shows up in the control room. Press it again and nothing is sent twice. To make another loan overdue:
 
    ```bash
@@ -152,6 +169,8 @@ Role changes are deliberately **not** an app action: they take a deploy key, so 
 
    `/admin/audit` now flags the exact row where the chain breaks.
    ![Audit log with a broken chain](docs/screenshots/audit.png)
+8. **Let someone in.** Admin → **People** has a newcomer waiting, with their note. Approve them and they get a welcome email. Admin → **Community** changes the name, the house rules (with a preview) and who can join, and makes the invite link.
+9. **Talk about the pickup.** Open one of your loans and use the chat. The other person gets a "new message" email with a link, not the text, and you see *Seen* once they've read it.
 
 ## Architecture
 
@@ -165,10 +184,10 @@ flowchart TB
   subgraph Convex
     direction LR
     Q["queries / mutations<br/>authn wrappers + policy"]
-    DB[("users · tools · loans<br/>outbox · reminders · audit")]
+    DB[("members · tools · loans · chats<br/>outbox · reminders · audit")]
     OB["outbox delivery<br/>leases · backoff · sweeper"]
     H["HTTP actions<br/>/integrations/n8n/*"]
-    M["crons<br/>health · retention"]
+    M["crons<br/>health · retention<br/>chat alerts"]
     Q <--> DB
     Q -- same transaction --> OB
     H <--> DB
@@ -217,7 +236,7 @@ sequenceDiagram
   Note over C: outbox row confirmed, loan timeline shows "Lender notified"
 ```
 
-On failure, the outbox retries with jittered exponential backoff: about 5s, 10s, 20s and up, capped at 15 min, for 6 attempts in all. A permanent 4xx (other than 408/409/425/429) goes straight to dead letters. A one-minute sweeper recovers any delivery whose action died mid-flight.
+On failure, the outbox retries with jittered exponential backoff: about 5s, 10s, 20s and up, capped at 15 min, for 10 attempts in all. That rides out a 20–35 minute n8n outage (a restart, an upgrade) before anything dead-letters. A permanent 4xx (other than 408/409/425/429) goes straight to dead letters. A one-minute sweeper recovers any delivery whose action died mid-flight.
 
 ### Daily overdue run (pull, lease, write back)
 
@@ -246,13 +265,20 @@ Running the workflow twice, retrying a node, or running two executions at once a
 ```
 app/                     Next.js routes
   page.tsx, landing.tsx    public page (live, read-only board preview)
-  (app)/                   signed-in shell: board, tools/[id], listings, requests, incoming, loans/[id]
-  (app)/admin/             control room, all loans, people, listings, audit
-components/              UI (shadow-board tags, loan cards & actions, admin control room)
+  join/ guidelines/ privacy/  invite landing, house rules, privacy notice
+  (app)/                   signed-in shell: board, tools/[id], listings, requests, incoming,
+                           loans/[id] (timeline + chat), neighbours/[id], settings
+  (app)/admin/             people (join queue), reports, community, loans, listings, audit,
+                           automation (control room)
+components/              UI (shadow-board tags, loan cards & actions, membership gate, admin)
 convex/
   schema.ts                data model (PII lives only in `users`)
   tools.ts loans.ts        user-facing functions
+  messages.ts reports.ts   loan chat; reporting a listing or a neighbour
+  account.ts users.ts      sign-in, profiles, notification settings, export, delete
+  members.ts community.ts  join queue, suspension, co-admins; name, rules, invite link
   admin.ts ops.ts          admin functions (moderation, control room, replay, chaos, audit)
+  alertActions.ts          alerts to Slack/Discord, straight from Convex
   outbox.ts                outbound delivery: lease → POST → retry/dead-letter, sweeper
   http.ts integrations.ts  inbound n8n endpoints: verify → validate → idempotent mutation
   monitoring.ts crons.ts   health checks, dead-man's switch, retention
@@ -270,13 +296,14 @@ scripts/
   setup.ts                 one-command secrets + wiring (+ rotation)
   lint-workflows.ts        security/reliability policy for exported workflows
   n8n-sim.ts               play n8n against Convex from the CLI (incl. attack mode)
-tests/                   vitest: policy, signing, audit chain, Convex integration, n8n Code nodes
-docs/                    SECURITY.md, PRODUCTION.md, screenshots
+deploy/                  production n8n: compose (Caddy + n8n + Postgres), Caddyfile
+tests/                   vitest: policy, signing, audit chain, Convex integration, community, n8n Code nodes
+docs/                    DEPLOY.md, SECURITY.md, PRODUCTION.md, screenshots
 ```
 
 ## Roles and permissions
 
-There are two roles, `user` and `admin`. Every public Convex function is built from `userQuery`/`userMutation` or `adminQuery`/`adminMutation` (`convex/lib/functions.ts`), so authentication can't be forgotten. Per-resource authorization is a call into the single policy table (`convex/lib/policy.ts`), and `tests/policy.test.ts` pins the full matrix.
+There are two roles, `user` and `admin`, and a membership status on top: only *active* members can use the board, and everyone else signed in sees the membership gate (join, waiting, turned down, suspended). Every public Convex function is built from `userQuery`/`userMutation` or `adminQuery`/`adminMutation` (`convex/lib/functions.ts`), so authentication can't be forgotten. Per-resource authorization is a call into the single policy table (`convex/lib/policy.ts`), and `tests/policy.test.ts` pins the full matrix.
 
 | Action | Owner | Borrower | Other user | Admin |
 |---|:-:|:-:|:-:|:-:|
@@ -291,8 +318,14 @@ There are two roles, `user` and `admin`. Every public Convex function is built f
 | View a loan | ✓ | ✓ | ✗ → `NOT_FOUND` | ✓ |
 | View all loans | | | | ✓ |
 | Grant / revoke Trusted Lender | | | | ✓ *(not to themself)* |
+| Message on a loan | ✓ | ✓ | ✗ | ✗ *(private to the two of them)* |
+| See the pickup note | ✓ | ✓ *(once approved)* | | |
+| Report a listing or a neighbour | ✓ | ✓ | ✓ | ✓ |
+| Approve / turn down newcomers, suspend / reinstate | | | | ✓ *(not themself or other admins)* |
+| Community name, rules, join policy, invite link | | | | ✓ |
 | Control room, replay, chaos, audit log | | | | ✓ |
-| Change roles | deploy key only (`npx convex run users:setRole`) | | | |
+| Appoint an admin | | | | ✓ *(active members only, audited)* |
+| Remove an admin | deploy key only (`npx convex run users:setRole`) | | | |
 
 Design choices worth calling out:
 
@@ -333,11 +366,11 @@ Convex's inbound routes each do the same four things: cap the body at 64 KB, ver
 |---|---|
 | No lost or phantom notifications | Outbox row inserted in the same transaction as the loan change |
 | At-least-once delivery, effectively once | Leased delivery + retries; n8n's *Remove Duplicates* on `eventId` |
-| Bounded retries | 6 attempts, equal-jitter exponential backoff (5 s → 15 min cap), permanent 4xx → dead letter immediately |
+| Bounded retries | 10 attempts, equal-jitter exponential backoff (5 s → 15 min cap), permanent 4xx → dead letter immediately |
 | Crash safety | 60 s delivery lease + 1-minute sweeper cron |
 | Proof of delivery | Signed receipt per sent email; alert if a delivered event has no receipt after 10 min |
 | Idempotent reminders | Natural key `reminder:<loanId>:<YYYY-MM-DD>`, 15-min claim lease, `sent` is terminal, conflicting write-backs get `409` |
-| "Is the automation even running?" | Each run posts a summary; dead-man's switch alerts after 26 h of silence |
+| "Is the automation even running?" | Each run posts a summary; dead-man's switch alerts after 26 h of silence, and Convex posts that alert to chat itself, not through n8n |
 | Failures go somewhere | Error workflow → redacted report → control room "Failures" (acknowledge to clear) + optional chat alert |
 | Safe to re-import | The bootstrap re-imports and publishes workflows from the repo on every start (`LENDLOOP_SKIP_WORKFLOW_IMPORT=true` keeps UI edits) |
 
@@ -356,6 +389,9 @@ The full threat model, data inventory and retention table are in **[docs/SECURIT
 | Loan URL, event id, trace id | ✓ | ✓ (idempotency key) | Link back, dedupe, support reference |
 | Surnames, counterparty email, phone, address | ✗ | ✗ | not needed |
 | Request message, decline note | ✗ | ✗ | free text stays behind auth: emails are *pointers, not copies* |
+| Chat messages, join notes, report notes | ✗ | ✗ | same: a "new message" email links to the loan |
+
+Membership emails ("someone wants to join" to admins, "you're in" to the newcomer) carry the same fields minus the tool and dates.
 
 - **Secrets** live only in env vars and n8n credentials. The credentials are rendered from env at container start, imported into n8n's encrypted store, and the temp file is deleted. `n8n/.env` is generated with mode 600 and git-ignored. Workflows reference `$env`. `npm run n8n:lint` fails CI on anything that looks like a literal secret.
 - **n8n is held on a short leash**:
@@ -391,6 +427,10 @@ The full threat model, data inventory and retention table are in **[docs/SECURIT
 | `N8N_EVENTS_SIGNING_KEYS` | Keyring Convex signs outbound events with |
 | `N8N_CALLBACK_SIGNING_KEYS` | Keyring Convex verifies n8n's callbacks with |
 | `APP_URL` | Base URL used for links in emails |
+| `LENDLOOP_TIMEZONE` | The community's IANA timezone: when "today" starts and tools are overdue. Setup sets n8n's `GENERIC_TIMEZONE` to the same value. |
+| `ADMIN_EMAILS` | Comma-separated addresses that become admin at sign-in, if Clerk has verified them (`--admin-email`) |
+| `CLERK_SECRET_KEY` | Optional. Lets account deletion remove the Clerk sign-in as well. Set it by hand. |
+| `ALERT_WEBHOOK_URL` | Optional. Slack/Discord webhook for Convex's own alerts; setup copies it from `LENDLOOP_ALERT_WEBHOOK_URL`. |
 | `DEMO_MODE` | `true` enables `demo:*` helpers and the chaos panel. Local deployments only; leave it unset in production. |
 
 **`n8n/.env`** (Docker; generated, git-ignored, mode 600)
@@ -404,7 +444,10 @@ The full threat model, data inventory and retention table are in **[docs/SECURIT
 | `LENDLOOP_CONVEX_SITE_URL` | Where n8n reaches Convex HTTP actions (`http://host.docker.internal:3211` for local Convex, `https://<deployment>.convex.site` for cloud) |
 | `LENDLOOP_APP_URL`, `LENDLOOP_MAIL_FROM` | Email links and sender |
 | `LENDLOOP_ALERT_WEBHOOK_URL` | Optional Slack/Discord incoming webhook for failure alerts |
+| `GENERIC_TIMEZONE`, `TZ` | When the 09:00 reminder run fires. Same zone as Convex `LENDLOOP_TIMEZONE`. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SECURE` | Provisioned as the *LendLoop SMTP* credential. Defaults point at Mailpit. |
+
+**`deploy/.env`** (production n8n server; `npm run setup -- --prod` writes it): everything above, plus `N8N_DOMAIN` (the public webhook host), `ACME_EMAIL` (Let's Encrypt) and `POSTGRES_PASSWORD`. See [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Testing and CI
 
@@ -412,13 +455,14 @@ The full threat model, data inventory and retention table are in **[docs/SECURIT
 npm run verify
 ```
 
-`verify` runs typecheck, eslint, 63 tests, the workflow-sync check and the workflow policy lint.
+`verify` runs typecheck, eslint, 89 tests, the workflow-sync check and the workflow policy lint.
 
 | Suite | What it proves |
 |---|---|
 | `tests/policy.test.ts` | The permission matrix above, row by row; only the documented state transitions exist |
 | `tests/signing.test.ts` | Accepts valid signatures; rejects missing, malformed, tampered, wrong-audience, stale (both directions) and retired-key ones; rotation; weak keyrings refused |
 | `tests/convex.test.ts` | Real Convex functions via `convex-test`, covering:<ul><li>public endpoint leaks nothing</li><li>RBAC returns `NOT_FOUND`/`FORBIDDEN`</li><li>admin moderation and the no-self-badge rule</li><li>booking validation and overlap auto-decline</li><li>outbound payload is signed and has no free text</li><li>503 → retry, 401 → dead letter</li><li>forged/unsigned inbound is counted and rejected</li><li>strict validation</li><li>reminder lease + idempotent settle + 409</li><li>failure injection refused outside demo deployments</li><li>audit tamper detection</li></ul> |
+| `tests/community.test.ts` | Membership end to end: join policies, invite links (and expired ones), the approval queue, suspension side effects, co-admins (and no demotion), the first-visit `null`, loan chats and who can read them, reports, data export, account deletion (and what survives it), retention |
 | `tests/n8n-code.test.ts` | Runs the **generated workflow Code nodes** against Convex's signer and verifier in both directions, plus email escaping and header-injection checks |
 | `tests/audit.test.ts` | Hash chain catches edits, edits with a recomputed hash, and deletions |
 
@@ -432,25 +476,25 @@ npx tsx scripts/n8n-sim.ts attack
 
 Attack mode sends one valid request, then tampered, stale, wrong-audience and unsigned ones. Only the first is accepted; the rest get 401.
 
-## What I'd change for production
+## Running it for real, and at scale
 
-[docs/PRODUCTION.md](docs/PRODUCTION.md) has the full plan. The headlines:
+**One neighbourhood, today.** [docs/DEPLOY.md](docs/DEPLOY.md) is the runbook. The app goes on Vercel, the backend on a Convex production deployment and sign-in on a Clerk production instance, with n8n, Postgres and Caddy on one small server from `deploy/`. `npm run setup -- --prod` generates and places every secret. The runbook covers DNS, SMTP with SPF and DKIM, first-admin sign-in, checking both email paths end to end, backups (`npx convex export`), upgrades, key rotation and troubleshooting. The production compose stack has been brought up and probed locally: TLS, the public paths, a signed event accepted, tampered and unsigned ones refused, oversized bodies refused.
 
-- **Hosting**:
-  - Vercel for Next.js, Convex Cloud (prod deployment, deploy keys in CI)
-  - n8n in **queue mode** with Postgres and Redis behind a TLS reverse proxy, exposing only `/webhook/*` publicly and the editor behind SSO/VPN
-- **Secrets**: a secrets manager (or n8n external secrets) instead of `.env`; scheduled key rotation with the existing keyring mechanism; separate keys per environment.
-- **Email**: a real provider (SES or Postmark) with SPF, DKIM and DMARC, plus bounce and complaint webhooks that feed back into `receiptAt`. Add an unsubscribe for reminders.
-- **Time**: per-community timezones. "Today" and the 09:00 run are UTC now.
-- **Observability**: structured logs and traces (the `traceId` is already end-to-end) into OpenTelemetry/Datadog. Alerts page on-call instead of only showing in the control room.
-- **Audit**: anchor the chain head periodically in WORM storage (S3 Object Lock), so even an attacker with database access can't rewrite history and recompute the hashes.
-- **Privacy**: GDPR export and delete (the PII lives in one table, so this is small), a DPA with the email provider, and a documented retention schedule.
-- **Scale**: pagination everywhere (the admin loan list and audit log already paginate), batched claims, and multi-tenancy (`communityId` on every table, enforced in the same wrappers).
+**Beyond one neighbourhood** ([docs/PRODUCTION.md](docs/PRODUCTION.md) has the full plan):
+
+- **n8n** in queue mode with Redis and workers, the editor behind SSO.
+- **Secrets** in a secrets manager (or n8n external secrets) instead of an env file, rotated on a schedule with the existing keyring mechanism.
+- **Email**: bounce and complaint webhooks feeding back into delivery receipts, and a one-click unsubscribe header on reminders.
+- **Observability**: the `traceId` already runs end to end. Ship it with structured logs into OpenTelemetry, and page someone on-call instead of posting to a chat.
+- **Audit**: anchor the chain head in WORM storage (S3 Object Lock), so someone with database access can't rewrite history and recompute the hashes.
+- **Multi-tenancy**: `communityId` on every table, enforced in the same wrappers, so one deployment serves many streets.
 
 ## Trade-offs and known limits
 
-- **Dates are calendar dates in UTC.** It's simple and timezone-proof for "until Friday", but a community in UTC−8 sees "today" flip at 4 pm. Per-community timezones are the fix (see above).
-- **Pull, not push, for reminders.** n8n asks Convex who's overdue instead of Convex scheduling emails. The brief asked for it, and it keeps n8n stateless and the claim lease makes it safe. The cost is up to a day of latency, which is fine for reminders.
+- **One community and one timezone per deployment.** That's right for a street; a platform for many needs the multi-tenancy above.
+- **Pull, not push, for reminders.** n8n asks Convex who's overdue instead of Convex scheduling emails. The brief asked for it, it keeps n8n stateless, and the claim lease makes it safe. The cost is up to a day of latency, which is fine for reminders.
 - **Admins see masked emails only.** If support needs to contact someone, that should be a deliberate, audited "reveal" action, not a default.
-- **The chaos switch and demo helpers exist in the codebase** but are gated by `DEMO_MODE` and admin-only. In production I'd compile them out or keep them for staging only.
-- **No image uploads.** Photos of tools would be the next feature, and they'd go through Convex file storage with type and size checks and EXIF stripping (location data).
+- **Loan chats aren't end-to-end encrypted.** They're private to the two people by policy (admins can't read them through the app) and deleted 180 days after the loan ends, but whoever holds the deploy key can read the database.
+- **Removing an admin takes the deploy key.** It's deliberate: a hijacked admin session can't lock the real admins out. The cost is one command for a rare event.
+- **The chaos switch and demo helpers are in the codebase**, gated by `DEMO_MODE` (which production setup never sets) and admin-only. A stricter build would compile them out.
+- **Real Clerk sign-in isn't covered by the test suite.** The Convex tests sign in with identities carrying the same claims as Clerk's JWT (`email`, `email_verified`, `name`). Step 7 of [DEPLOY.md](docs/DEPLOY.md#7-open-the-doors) is the check against real Clerk before you invite anyone.

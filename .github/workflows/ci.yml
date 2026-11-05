@@ -34,6 +34,13 @@ jobs:
         run: npm run n8n:lint
       - name: docker-compose is valid
         run: cp n8n/.env.example n8n/.env && docker compose config --quiet
+      - name: Production n8n stack is valid (compose + Caddyfile)
+        working-directory: deploy
+        run: |
+          { cat ../n8n/.env.example; echo; cat .env.example; } > .env
+          sed -i 's/^N8N_DOMAIN=$/N8N_DOMAIN=n8n.example.org/; s/^ACME_EMAIL=$/ACME_EMAIL=ops@example.org/; s/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=ci-only/' .env
+          docker compose config --quiet
+          docker run --rm -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" -e N8N_DOMAIN=n8n.example.org -e ACME_EMAIL=ops@example.org caddy:2.10-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - name: Production build
         run: npm run build
         env:

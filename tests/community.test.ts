@@ -23,6 +23,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 async function code(p: Promise<unknown>) {
@@ -368,5 +369,31 @@ describe("community timezone", () => {
     process.env.LENDLOOP_TIMEZONE = "Asia/Kolkata"; // already the 5th there
     expect(await code(bob.mutation(api.loans.request, { toolId: ladder, startDate: TODAY, endDate: TODAY }))).toBe("INVALID_INPUT");
     expect(await code(bob.mutation(api.loans.request, { toolId: ladder, startDate: "2026-11-05", endDate: "2026-11-05" }))).toBe("OK");
+  });
+});
+
+describe("retention", () => {
+  it("loan chats go 180 days after the loan closes; open loans keep theirs", async () => {
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 202 })); // n8n accepts the notifications
+    const { t, bob, loanId } = await lendingPair();
+    await bob.mutation(api.messages.send, { loanId, body: "Could I pick it up Saturday morning?" });
+    await bob.mutation(api.loans.cancel, { loanId });
+    const messages = () => t.run((ctx) => ctx.db.query("loanMessages").withIndex("by_loan", (q) => q.eq("loanId", loanId)).collect());
+    // The notifications those changes queued aren't what's under test: let them land before the six-month jump.
+    await t.finishInProgressScheduledFunctions();
+    await t.run(async (ctx) => {
+      for (const f of await ctx.db.system.query("_scheduled_functions").collect()) if (f.state.kind === "pending") await ctx.scheduler.cancel(f._id);
+    });
+
+    vi.setSystemTime(NOW.getTime() + 179 * 86_400_000);
+    await t.mutation(internal.monitoring.prune, {});
+    expect(await messages()).toHaveLength(1);
+
+    vi.setSystemTime(NOW.getTime() + 181 * 86_400_000);
+    await t.mutation(internal.monitoring.prune, {});
+    expect(await messages()).toHaveLength(0);
+    const loan = await t.run((ctx) => ctx.db.get(loanId));
+    expect(loan?.status).toBe("cancelled");
+    expect(loan?.lastMessageAt).toBeUndefined();
   });
 });

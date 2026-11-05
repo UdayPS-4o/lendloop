@@ -323,3 +323,48 @@ describe("audit log", () => {
     expect(await admin.query(api.ops.verifyAudit, {})).toMatchObject({ ok: false, brokenAtSeq: target.seq });
   });
 });
+
+describe("chat alerts (Convex → Slack/Discord, independent of n8n)", () => {
+  afterEach(() => {
+    delete process.env.ALERT_WEBHOOK_URL;
+  });
+  const scheduledChatPosts = (t: ReturnType<typeof convexTest>) =>
+    t.run(async (ctx) => (await ctx.db.system.query("_scheduled_functions").collect()).filter((f) => f.name.includes("postToChat")));
+
+  it("post once when an alert opens, not on every re-check", async () => {
+    process.env.ALERT_WEBHOOK_URL = "https://hooks.example.test/T000/B000";
+    const t = convexTest(schema, modules);
+    await t.mutation(internal.monitoring.check, {}); // no reminder run ever reported → alert opens
+    await t.mutation(internal.monitoring.check, {});
+    const posts = await scheduledChatPosts(t);
+    expect(posts).toHaveLength(1);
+    expect(posts[0].args[0]).toMatchObject({ kind: "reminder_workflow_silent" });
+
+    const sent: { url: string; body: string }[] = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      sent.push({ url, body: init.body as string });
+      return new Response("ok", { status: 200 });
+    });
+    await t.action(internal.alertActions.postToChat, posts[0].args[0] as { kind: string; message: string });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].url).toBe("https://hooks.example.test/T000/B000");
+    const body = JSON.parse(sent[0].body);
+    expect(body.text).toContain("reminder_workflow_silent");
+    expect(body.text).toContain("http://app.test/admin");
+    expect(body.content).toBe(body.text); // Discord reads `content`, Slack reads `text`
+  });
+
+  it("stay quiet without an https webhook, and leave n8n's own failures to n8n", async () => {
+    const t = convexTest(schema, modules);
+    process.env.ALERT_WEBHOOK_URL = "http://plain-http.example.test/hook";
+    await t.mutation(internal.monitoring.check, {});
+    expect(await scheduledChatPosts(t)).toHaveLength(0);
+
+    process.env.ALERT_WEBHOOK_URL = "https://hooks.example.test/T000/B000";
+    await t.run(async (ctx) => {
+      const { raiseAlert } = await import("../convex/lib/alerts");
+      await raiseAlert(ctx, "workflow_failure", "n8n workflow failed");
+    });
+    expect(await scheduledChatPosts(t)).toHaveLength(0);
+  });
+});

@@ -10,6 +10,7 @@
 
 import type * as account from "../account.js";
 import type * as admin from "../admin.js";
+import type * as alertActions from "../alertActions.js";
 import type * as community from "../community.js";
 import type * as crons from "../crons.js";
 import type * as demo from "../demo.js";
@@ -54,6 +55,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   account: typeof account;
   admin: typeof admin;
+  alertActions: typeof alertActions;
   community: typeof community;
   crons: typeof crons;
   demo: typeof demo;
