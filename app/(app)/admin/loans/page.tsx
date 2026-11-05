@@ -25,7 +25,7 @@ export default function AdminLoansPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Read-only across the neighbourhood" title="All loans" />
+      <PageHeader eyebrow="Read-only across the library" title="Loans" />
       <div className="mb-5 flex flex-wrap gap-1.5" role="group" aria-label="Filter by status">
         {[undefined, ...LOAN_STATUSES].map((s) => (
           <button
@@ -33,8 +33,8 @@ export default function AdminLoansPage() {
             onClick={() => setStatus(s)}
             aria-pressed={status === s}
             className={cn(
-              "rounded-full border px-3 py-1 text-[13px] font-medium",
-              status === s ? "border-ink bg-ink text-panel" : "border-line bg-panel text-ink-soft hover:text-ink",
+              "border-2 border-ink px-2.5 py-1 text-[12.5px] font-bold uppercase tracking-[0.04em]",
+              status === s ? "bg-ink text-tag" : "bg-manila text-ink hover:bg-panel",
             )}
           >
             {s ? LABEL[s] : "All"}
@@ -46,9 +46,9 @@ export default function AdminLoansPage() {
       ) : results.length === 0 ? (
         <EmptyState title="No loans here" body="Nothing matches that filter yet." />
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-line bg-panel">
+        <div className="sheet overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-[13px]">
-            <thead className="border-b border-line text-[11px] text-ink-faint">
+            <thead className="stamp border-b-[2.5px] border-ink bg-manila text-[10.5px] text-ink">
               <tr>
                 <th className="px-5 py-2.5 font-medium">Tool</th>
                 <th className="px-2 py-2.5 font-medium">Lender → borrower</th>
@@ -58,7 +58,7 @@ export default function AdminLoansPage() {
                 <th className="px-5 py-2.5 font-medium">Requested</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y-2 divide-dashed divide-ink/15">
               {results.map((l) => (
                 <tr key={l._id} className={cn(l.overdue && "bg-brick-soft/40")}>
                   <td className="px-5 py-2.5 font-semibold">{l.toolName}</td>
@@ -71,7 +71,7 @@ export default function AdminLoansPage() {
                   </td>
                   <td className="px-2 py-2.5">
                     {l.reminderCount > 0 ? (
-                      <span className="inline-flex items-center gap-1 text-[#7a5a00]">
+                      <span className="inline-flex items-center gap-1 font-bold text-ink">
                         <BellRing size={12} /> {l.reminderCount}
                       </span>
                     ) : (
@@ -92,9 +92,11 @@ export default function AdminLoansPage() {
           </Button>
         </div>
       )}
-      <p className="mt-6 text-xs text-ink-faint">
+      <p className="mt-6 text-[13px] font-medium leading-[1.75] text-ink">
+        <span className="on-board">
         Admins can see every loan but can&apos;t approve, decline or return on someone&apos;s behalf — those stay with the lender.{" "}
         <Link href="/admin/audit" className="underline">Every admin action is in the audit log.</Link>
+        </span>
       </p>
     </>
   );

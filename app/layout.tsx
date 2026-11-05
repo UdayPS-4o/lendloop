@@ -1,5 +1,5 @@
 import { ClerkProvider } from "@clerk/nextjs";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Archivo, Big_Shoulders, Big_Shoulders_Stencil, IBM_Plex_Mono } from "next/font/google";
 import { Toaster } from "sonner";
 import { ConvexClientProvider } from "@/components/providers/ConvexClientProvider";
@@ -13,7 +13,16 @@ const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500", "600"], 
 
 export const metadata: Metadata = {
   title: { default: "LendLoop — borrow what you need, lend what you don't", template: "%s · LendLoop" },
-  description: "A neighbourhood tool-lending board. List the tools you're happy to lend and borrow the ones you need.",
+  description: "A neighbourhood tool library. List the tools you're happy to lend and borrow the ones you need.",
+  applicationName: "LendLoop",
+  appleWebApp: { capable: true, title: "LendLoop", statusBarStyle: "black" },
+  formatDetection: { telephone: false },
+  robots: { index: true, follow: true },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#141414",
+  colorScheme: "light",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -23,10 +32,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ClerkProvider
           appearance={{
             variables: {
-              colorPrimary: "#24503a",
-              colorForeground: "#17211b",
-              colorBackground: "#f8f9f6",
-              borderRadius: "10px",
+              colorPrimary: "#141414",
+              colorPrimaryForeground: "#ffd21f",
+              colorForeground: "#141414",
+              colorMutedForeground: "#5e5348",
+              colorBackground: "#fffaf0",
+              colorInput: "#ffffff",
+              colorInputForeground: "#141414",
+              colorDanger: "#c0221b",
+              colorSuccess: "#0b6b3a",
+              borderRadius: "0px",
               fontFamily: "var(--font-archivo)",
             },
           }}
@@ -34,9 +49,19 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <ConvexClientProvider>{children}</ConvexClientProvider>
         </ClerkProvider>
         <Toaster
-          position="bottom-right"
+          position="top-center"
+          offset={80}
+          mobileOffset={80}
           toastOptions={{
-            style: { background: "#17211b", color: "#f8f9f6", border: "none", fontFamily: "var(--font-archivo)" },
+            style: {
+              background: "#141414",
+              color: "#f2e3bf",
+              border: "2.5px solid #ffd21f",
+              borderRadius: 0,
+              boxShadow: "4px 4px 0 0 #ffd21f",
+              fontFamily: "var(--font-archivo)",
+              fontWeight: 600,
+            },
           }}
         />
       </body>

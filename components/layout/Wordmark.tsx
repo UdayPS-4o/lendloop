@@ -1,15 +1,29 @@
 import Link from "next/link";
+import { cn } from "@/lib/utils";
 
-/** Stencilled wordmark — like the name sprayed on a shed's tool board. */
-export function Wordmark({ href = "/" }: { href?: string }) {
+/** The loop: a tool going out and coming back. */
+export function LoopMark({ className }: { className?: string }) {
   return (
-    <Link href={href} className="group inline-flex items-center gap-2 text-ink" aria-label="LendLoop home">
-      <svg viewBox="0 0 32 32" className="size-7 text-shop transition-transform duration-500 group-hover:rotate-[-25deg] motion-reduce:transition-none" aria-hidden>
-        <path d="M24.5 11.5A10 10 0 1 0 26 17" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
-        <path d="M27.5 7.5v6h-6" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx="16" cy="16" r="3" fill="var(--color-tag)" />
-      </svg>
-      <span className="font-stencil text-[26px] font-extrabold uppercase leading-none tracking-[0.06em]">LendLoop</span>
+    <svg viewBox="0 0 32 32" className={cn("size-8", className)} aria-hidden>
+      <rect x="1.5" y="1.5" width="29" height="29" fill="var(--color-tag)" stroke="var(--color-ink)" strokeWidth="3" />
+      <path d="M23 12.2A8 8 0 1 0 24 17" fill="none" stroke="var(--color-ink)" strokeWidth="3.4" strokeLinecap="square" />
+      <path d="M25.5 7.8v5.4h-5.4" fill="none" stroke="var(--color-ink)" strokeWidth="3.4" strokeLinecap="square" />
+    </svg>
+  );
+}
+
+/**
+ * The sign over the door. Shows the community's own name; "LendLoop" is the
+ * fallback when a deployment hasn't been named yet.
+ */
+export function Wordmark({ href = "/", name, className, compact = false }: { href?: string; name?: string; className?: string; compact?: boolean }) {
+  const label = name?.trim() || "LendLoop";
+  return (
+    <Link href={href} className={cn("group inline-flex min-w-0 items-center gap-2.5", className)} aria-label={`${label} home`}>
+      <LoopMark className="shrink-0 transition-transform duration-500 group-hover:rotate-[-90deg] motion-reduce:transition-none" />
+      <span className={cn("truncate font-stencil text-[22px] font-black uppercase leading-none tracking-[0.05em] text-tag sm:text-[26px]", compact && "max-sm:sr-only")}>
+        {label}
+      </span>
     </Link>
   );
 }

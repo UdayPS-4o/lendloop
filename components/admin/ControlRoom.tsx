@@ -94,8 +94,8 @@ export function ControlRoom() {
 
 function Panel({ title, eyebrow, action, children, className }: { title: string; eyebrow?: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn("rounded-2xl border border-line bg-panel", className)}>
-      <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+    <section className={cn("sheet", className)}>
+      <header className="flex items-center justify-between gap-3 border-b-[2.5px] border-ink bg-manila px-5 py-3">
         <div>
           {eyebrow && <p className="stamp text-[10px] text-ink-faint">{eyebrow}</p>}
           <h2 className="font-display text-lg font-bold tracking-wide">{title}</h2>
@@ -114,15 +114,17 @@ function Header({ data, now }: { data: Overview; now: number }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <p className="stamp mb-1 text-ink-faint">Convex ⇄ n8n, live</p>
-        <h1 className="font-display text-4xl font-extrabold tracking-wide sm:text-5xl">Control room</h1>
-        <p className="mt-2 max-w-xl text-sm text-ink-soft">
-          Every notification and reminder, from the moment Convex records it to the moment n8n confirms it went out. Updates as it happens.
+        <p className="stamp mb-2 inline-block bg-ink px-2 py-0.5 text-tag">Convex ⇄ n8n, live</p>
+        <h1 className="font-stencil text-[clamp(2.6rem,6vw,4.25rem)] font-black uppercase leading-[0.9] tracking-[0.01em]">Automation</h1>
+        <p className="mt-3 max-w-xl text-[14px] font-medium">
+          <span className="on-board">
+            Every email and reminder, from the moment Convex records it to the moment n8n confirms it went out. Updates as it happens.
+          </span>
         </p>
       </div>
       <div className="flex items-center gap-2">
         {chaosOn && (
-          <span className="stamp inline-flex items-center gap-1.5 rounded bg-tag px-2 py-1 text-ink">
+          <span className="stamp inline-flex items-center gap-1.5 border-2 border-ink bg-tag px-2 py-1 text-ink">
             <FlaskConical size={13} /> Chaos on · ends {timeUntil(data.chaos.expiresAt, now)}
           </span>
         )}
@@ -144,7 +146,7 @@ function Header({ data, now }: { data: Overview; now: number }) {
 function Alerts({ alerts }: { alerts: Overview["alerts"] }) {
   if (alerts.length === 0) {
     return (
-      <div className="flex items-center gap-2 rounded-xl border border-shop/20 bg-moss px-4 py-3 text-sm text-shop-deep">
+      <div className="flex items-center gap-2 border-2 border-ink bg-moss px-4 py-3 text-sm font-semibold text-shop-deep">
         <CheckCircle2 size={16} /> No open alerts. Health checks run every 15 minutes; alerts resolve themselves when the condition clears.
       </div>
     );
@@ -152,7 +154,7 @@ function Alerts({ alerts }: { alerts: Overview["alerts"] }) {
   return (
     <div className="space-y-2" role="status">
       {alerts.map((a) => (
-        <div key={a._id} className="flex items-start gap-3 rounded-xl border border-brick/30 bg-brick-soft px-4 py-3">
+        <div key={a._id} className="flex items-start gap-3 border-2 border-ink bg-brick-soft px-4 py-3">
           <AlertTriangle size={16} className="mt-0.5 shrink-0 text-brick" />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-brick">{ALERT_LABEL[a.kind] ?? a.kind}</p>
@@ -180,16 +182,16 @@ function SignalPath({ data }: { data: Overview }) {
   ];
   const confirmRate = p.delivered24h ? Math.round((p.confirmed24h / p.delivered24h) * 100) : null;
   return (
-    <section className="overflow-hidden rounded-2xl border border-line bg-panel">
-      <div className="pegboard border-b border-line px-5 py-6 sm:px-8">
+    <section className="sheet overflow-hidden">
+      <div className="pegboard border-b-[2.5px] border-ink px-5 py-6 sm:px-8">
         <div className="relative">
-          <div className="absolute left-[10%] right-[10%] top-[30px] h-[3px] rounded-full bg-ink/80" aria-hidden />
+          <div className="absolute left-[10%] right-[10%] top-[30px] h-[3px] bg-ink" aria-hidden />
           <ol className="relative grid grid-cols-5 gap-2">
             {stations.map((s) => (
               <li key={s.label} className="flex flex-col items-center text-center">
                 <span
                   className={cn(
-                    "grid size-[60px] place-items-center rounded-full border-[3px] font-mono text-xl font-semibold tabular-nums",
+                    "grid size-[60px] place-items-center border-[3px] font-mono text-xl font-semibold tabular-nums",
                     s.tone === "warn" ? "border-tag bg-tag-soft text-ink" : s.tone === "ok" ? "border-shop bg-moss text-shop-deep" : s.tone === "ink" ? "border-ink bg-ink text-panel" : "border-ink/80 bg-panel text-ink",
                   )}
                 >
@@ -204,7 +206,7 @@ function SignalPath({ data }: { data: Overview }) {
         <div className="mt-5 flex justify-center">
           <span
             className={cn(
-              "stamp inline-flex items-center gap-1.5 rounded border px-2 py-1",
+              "stamp inline-flex items-center gap-1.5 border-2 px-2 py-1",
               p.dead ? "border-brick/40 bg-brick-soft text-brick" : "border-dashed border-hole text-ink-faint",
             )}
           >
@@ -212,7 +214,7 @@ function SignalPath({ data }: { data: Overview }) {
           </span>
         </div>
       </div>
-      <dl className="grid grid-cols-2 divide-line sm:grid-cols-4 sm:divide-x">
+      <dl className="grid grid-cols-2 divide-ink sm:grid-cols-4 sm:divide-x-2">
         <Metric label="p50 delivery" value={data.latency.p50 != null ? `${data.latency.p50} ms` : "—"} />
         <Metric label="p95 delivery" value={data.latency.p95 != null ? `${data.latency.p95} ms` : "—"} />
         <Metric label="Attempts · 24h" value={`${data.latency.attempts24h}`} sub={data.latency.failedAttempts24h ? `${data.latency.failedAttempts24h} failed${data.latency.chaosAttempts24h ? `, ${data.latency.chaosAttempts24h} injected` : ""}` : "none failed"} />
@@ -268,7 +270,7 @@ function DeadLetters({ rows }: { rows: Overview["deadLetters"] }) {
       {rows.length === 0 ? (
         <p className="text-sm text-ink-soft">Empty. Every notification either went out or is still being retried.</p>
       ) : (
-        <ul className="divide-y divide-line">
+        <ul className="divide-y-2 divide-dashed divide-ink/15">
           {rows.map((r) => (
             <li key={r._id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
               <div className="min-w-0 flex-1">
@@ -323,7 +325,7 @@ function Reminders({ data }: { data: Overview }) {
               <th className="py-1 text-right font-medium">Failed</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody className="divide-y-2 divide-dashed divide-ink/15">
             {data.runs.slice(0, 6).map((r) => (
               <tr key={r.executionId}>
                 <td className="py-1.5">{timeAgo(r.finishedAt)}</td>
@@ -347,7 +349,7 @@ function Reminders({ data }: { data: Overview }) {
 
 function Count({ label, value, tone }: { label: string; value: number; tone?: "ok" | "error" }) {
   return (
-    <div className={cn("rounded-xl border px-3 py-2.5", tone === "error" ? "border-brick/30 bg-brick-soft" : tone === "ok" ? "border-shop/20 bg-moss" : "border-line bg-board")}>
+    <div className={cn("border-2 border-ink px-3 py-2.5", tone === "error" ? "bg-brick-soft" : tone === "ok" ? "bg-moss" : "bg-manila")}>
       <p className="font-mono text-2xl font-semibold tabular-nums">{value}</p>
       <p className="text-[11px] text-ink-soft">{label}</p>
     </div>
@@ -363,7 +365,7 @@ function RecentDeliveries({ rows }: { rows: Delivery[] }) {
       ) : (
         <div className="-mx-5 -my-5 overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-[13px]">
-            <thead className="border-b border-line text-[11px] text-ink-faint">
+            <thead className="stamp border-b-2 border-ink text-[10.5px] text-ink">
               <tr>
                 <th className="px-5 py-2 font-medium">Event</th>
                 <th className="px-2 py-2 font-medium">To</th>
@@ -374,12 +376,12 @@ function RecentDeliveries({ rows }: { rows: Delivery[] }) {
                 <th className="px-5 py-2" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y-2 divide-dashed divide-ink/15">
               {rows.map((r) => (
                 <Fragment key={r._id}>
                   <tr className="hover:bg-board/60">
                     <td className="px-5 py-2">
-                      <Link href={`/loans/${r.loanId}`} className="font-semibold hover:text-shop">
+                      <Link href={`/loans/${r.loanId}`} className="font-semibold underline decoration-ink/30 decoration-2 underline-offset-2 hover:decoration-ink">
                         {EVENT_LABEL[r.type] ?? r.type}
                       </Link>
                     </td>
@@ -430,7 +432,7 @@ function Attempts({ outboxId }: { outboxId: Id<"outbox"> }) {
           <span className={a.ok ? "text-shop" : "text-brick"}>{a.ok ? "ok" : "fail"}</span>
           <span>{a.statusCode ? `HTTP ${a.statusCode}` : "no response"}</span>
           <span className="text-ink-faint">{a.latencyMs} ms</span>
-          {a.chaos && <span className="rounded bg-tag-soft px-1 text-[#6b5000]">injected</span>}
+          {a.chaos && <span className="bg-tag px-1 text-ink">injected</span>}
           {a.error && <span className="text-ink-soft">{a.error}</span>}
           <span className="text-ink-faint">{timeAgo(a.at)}</span>
         </li>
@@ -447,7 +449,7 @@ function Failures({ rows }: { rows: Overview["failures"] }) {
       {rows.length === 0 ? (
         <p className="text-sm text-ink-soft">No failures reported. If a node throws in either workflow, the error workflow posts a scrubbed report here.</p>
       ) : (
-        <ul className="divide-y divide-line">
+        <ul className="divide-y-2 divide-dashed divide-ink/15">
           {rows.map((f) => (
             <li key={f._id} className={cn("flex items-start gap-3 py-3 first:pt-0 last:pb-0", f.acknowledged && "opacity-55")}>
               <div className="min-w-0 flex-1">
@@ -491,7 +493,7 @@ function Wiring({ config }: { config: Overview["config"] }) {
     );
   return (
     <Panel eyebrow="Key ids only — secrets never leave the server" title="Wiring" action={<KeyRound size={16} className="text-ink-faint" />}>
-      <dl className="divide-y divide-line">
+      <dl className="divide-y-2 divide-dashed divide-ink/15">
         {row("n8n webhook", !!config.webhookHost, config.webhookHost ?? "N8N_BASE_URL not set")}
         {row("Webhook bearer token", config.webhookTokenConfigured, config.webhookTokenConfigured ? "configured" : "missing")}
         {row("Convex → n8n keyring", config.outbound.configured, ring(config.outbound))}
@@ -535,7 +537,7 @@ function Chaos({ chaos, now }: { chaos: Overview["chaos"]; now: number }) {
   const [corrupt, setCorrupt] = useState(false);
   const [minutes, setMinutes] = useState(10);
   return (
-    <section className="rounded-2xl border border-dashed border-ink/30 bg-[repeating-linear-gradient(-45deg,transparent_0_14px,rgba(242,196,74,0.12)_14px_28px)]">
+    <section className="border-[2.5px] border-dashed border-ink bg-[repeating-linear-gradient(-45deg,var(--color-manila)_0_14px,var(--color-tag-soft)_14px_28px)]">
       <div className="flex flex-wrap items-start justify-between gap-4 px-5 py-4">
         <div className="max-w-xl">
           <p className="stamp text-[10px] text-ink-faint">Failure injection · time-boxed · audited</p>
@@ -572,7 +574,7 @@ function Chaos({ chaos, now }: { chaos: Overview["chaos"]; now: number }) {
           </label>
           <label className="text-[13px]">
             <span className="block font-semibold">For</span>
-            <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className="mt-1 h-8 rounded-lg border border-line bg-panel px-2 text-[13px]">
+            <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className="mt-1 h-8 border-2 border-ink bg-panel px-2 text-[13px]">
               {[5, 10, 30, 60].map((m) => (
                 <option key={m} value={m}>
                   {m} minutes

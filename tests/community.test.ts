@@ -85,12 +85,21 @@ async function lendingPair() {
 // ---------------------------------------------------------------------------
 
 describe("joining", () => {
+  it("a first visit sees no record (null), not an error, until the shell creates one", async () => {
+    const { t } = world();
+    const fresh = t.withIdentity({ subject: "user_fresh", tokenIdentifier: "test|fresh", email: "fresh@example.com", emailVerified: true, name: "Fresh Face" });
+    expect(await fresh.query(api.users.me, {})).toBeNull();
+    expect(await t.query(api.users.me, {})).toBeNull(); // signed out entirely
+    await fresh.mutation(api.users.ensureCurrent, {});
+    expect((await fresh.query(api.users.me, {}))!.status).toBe("new");
+  });
+
   it("new sign-ins wait at the door until an admin lets them in", async () => {
     const { signIn, admin, outbox } = world();
     const root = await admin();
     const sam = await signIn("sam");
 
-    expect((await sam.query(api.users.me, {})).status).toBe("new");
+    expect((await sam.query(api.users.me, {}))!.status).toBe("new");
     expect(await code(sam.query(api.tools.browse, {}))).toBe("NOT_A_MEMBER");
     expect(await code(sam.mutation(api.users.join, { acceptGuidelines: false }))).toBe("INVALID_INPUT");
 
@@ -103,7 +112,7 @@ describe("joining", () => {
     expect(queued).toMatchObject({ _id: sam.id, area: "Mill Lane", note: "Tom told me about it", email: "s••••m@example.com" });
 
     await root.mutation(api.members.approve, { userId: sam.id });
-    expect((await sam.query(api.users.me, {})).status).toBe("active");
+    expect((await sam.query(api.users.me, {}))!.status).toBe("active");
     expect(await code(sam.query(api.tools.browse, {}))).toBe("OK");
     expect((await outbox()).at(-1)).toMatchObject({ type: "member.approved", recipientId: sam.id });
   });
@@ -121,7 +130,7 @@ describe("joining", () => {
     expect(code2).not.toBe(code1);
     const ben = await signIn("ben");
     expect(await code(ben.mutation(api.users.join, { acceptGuidelines: true, inviteCode: code1 }))).toBe("INVALID_INPUT");
-    expect((await ben.query(api.users.me, {})).status).toBe("new"); // a bad code doesn't silently queue them
+    expect((await ben.query(api.users.me, {}))!.status).toBe("new"); // a bad code doesn't silently queue them
 
     // The public page never exposes the code.
     expect(JSON.stringify(await t.query(api.community.publicInfo, {}))).not.toContain(code2);
@@ -139,7 +148,7 @@ describe("joining", () => {
     const { signIn } = world();
     process.env.ADMIN_EMAILS = "mallory@example.com";
     const unverified = await signIn("mallory", { verified: false });
-    expect(await unverified.query(api.users.me, {})).toMatchObject({ role: "user", status: "new" });
+    expect(await unverified.query(api.users.me, {}))!.toMatchObject({ role: "user", status: "new" });
     delete process.env.ADMIN_EMAILS;
   });
 
@@ -162,7 +171,7 @@ describe("suspension", () => {
 
     expect(await root.mutation(api.members.suspend, { userId: bob.id, reason: "Kept tools for weeks" })).toEqual({ listingsRemoved: 1, requestsCancelled: 1 });
     expect(await code(bob.query(api.tools.browse, {}))).toBe("NOT_A_MEMBER");
-    expect((await bob.query(api.users.me, {})).statusReason).toBe("Kept tools for weeks");
+    expect((await bob.query(api.users.me, {}))!.statusReason).toBe("Kept tools for weeks");
     expect((await t.run((ctx) => ctx.db.get(loanId)))?.status).toBe("cancelled");
     expect((await t.run((ctx) => ctx.db.get(carolsRequest)))?.status).toBe("declined");
     expect((await alice.query(api.tools.browse, {})).map((x) => x._id)).toEqual([drillId]);
@@ -178,6 +187,21 @@ describe("suspension", () => {
     expect(await code(root.mutation(api.members.suspend, { userId: root.id, reason: "test" }))).toBe("FORBIDDEN");
     expect(await code(root.mutation(api.members.suspend, { userId: other.id, reason: "test" }))).toBe("FORBIDDEN");
     expect((await t.run((ctx) => ctx.db.get(other.id)))?.status).toBe("active");
+  });
+
+  it("admins can appoint co-admins from the app, but only members, and not demote", async () => {
+    const { admin, member, signIn, t } = world();
+    const root = await admin("root");
+    const bob = await member("bob");
+    const applicant = await signIn("carol");
+    expect(await code(bob.mutation(api.members.makeAdmin, { userId: bob.id }))).toBe("FORBIDDEN");
+    expect(await code(root.mutation(api.members.makeAdmin, { userId: applicant.id }))).toBe("INVALID_TRANSITION");
+    await root.mutation(api.members.makeAdmin, { userId: bob.id });
+    expect((await bob.query(api.users.me, {}))!.role).toBe("admin");
+    // Bob can now leave the community in root's hands, and vice versa.
+    expect(await code(root.mutation(api.account.deleteAccount, { confirm: "DELETE" }))).toBe("OK");
+    const log = await t.run((ctx) => ctx.db.query("auditLog").collect());
+    expect(log.some((e) => e.action === "user.role_changed" && e.targetId === bob.id)).toBe(true);
   });
 });
 
@@ -312,14 +336,14 @@ describe("leaving", () => {
     const gone = (await t.run((ctx) => ctx.db.get(bob.id)))!;
     expect(gone).toMatchObject({ name: "Former neighbour", status: "left", tokenIdentifier: `deleted:${bob.id}` });
     expect(gone.email).toBeUndefined();
-    expect(await code(bob.query(api.users.me, {}))).toBe("UNAUTHENTICATED");
+    expect(await bob.query(api.users.me, {})).toBeNull();
     expect(await t.run((ctx) => ctx.db.query("loanMessages").collect())).toEqual([]);
     // Alice's history is intact, with Bob anonymised.
     expect((await alice.query(api.loans.incoming, {}))[0].counterpart.name).toBe("Former neighbour");
     // Signing in again starts fresh.
     const again = await signIn("bob");
     expect(again.id).not.toBe(bob.id);
-    expect((await again.query(api.users.me, {})).status).toBe("new");
+    expect((await again.query(api.users.me, {}))!.status).toBe("new");
   });
 
   it("the last admin can't delete themselves", async () => {

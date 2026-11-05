@@ -19,7 +19,8 @@ import { policy } from "./lib/policy";
  *
  * Suspension is reversible and keeps history; it takes the member's listings
  * off the board and cancels their requests that haven't started. Admins can't
- * suspend themselves or other admins — that takes a deploy key.
+ * suspend themselves or other admins, or demote anyone — that takes a deploy
+ * key — but they can appoint co-admins.
  */
 
 function cleanReason(reason: string | undefined, required: boolean) {
@@ -144,6 +145,20 @@ export const reinstate = adminMutation({
     });
     await audit(ctx, { actor: ctx.user, action: "member.reinstated", targetType: "user", targetId: userId, details: { from: status } });
     if (status === "rejected") await emitMemberEvent(ctx, { type: "member.approved", recipientId: userId, actorId: ctx.user._id });
+    return null;
+  },
+});
+
+/** Appoint a co-admin. One-way from the app: stepping someone down takes a deploy key. */
+export const makeAdmin = adminMutation({
+  args: { userId: v.id("users") },
+  returns: v.null(),
+  handler: async (ctx, { userId }) => {
+    const target = await loadTarget(ctx, userId);
+    authorize(policy.appointAdmin(ctx.actor, { id: target._id, role: target.role }), target._id === ctx.user._id ? "You're already an admin." : "They're already an admin.");
+    if (memberStatus(target) !== "active") throw appError("INVALID_TRANSITION", "Only active members can be made admins.");
+    await ctx.db.patch(userId, { role: "admin" });
+    await audit(ctx, { actor: ctx.user, action: "user.role_changed", targetType: "user", targetId: userId, details: { from: target.role, to: "admin", via: "admin" } });
     return null;
   },
 });

@@ -1,7 +1,8 @@
 import type { FunctionReturnType } from "convex/server";
-import { ChevronRight, ShieldCheck } from "lucide-react";
+import { ChevronRight, MessageSquare, ShieldCheck } from "lucide-react";
 import Link from "next/link";
-import { CategoryIcon } from "@/components/tools/CategoryIcon";
+import { ToolPhoto } from "@/components/tools/ToolPhoto";
+import { SectionTitle } from "@/components/ui/States";
 import type { api } from "@/convex/_generated/api";
 import { cn, formatRange } from "@/lib/utils";
 import { AutomationLine } from "./AutomationLine";
@@ -13,52 +14,50 @@ export type LoanCardData = FunctionReturnType<typeof api.loans.myRequests>[numbe
 /** A loan as a lending slip: what, who, when, state — and what you can do next. */
 export function LoanCard({ loan }: { loan: LoanCardData }) {
   const viewerRole = loan.counterpart.role === "lender" ? "borrower" : "lender";
-  const headline =
-    viewerRole === "borrower"
-      ? `from ${loan.counterpart.name}`
-      : loan.status === "pending"
-        ? `${loan.counterpart.name} would like to borrow it`
-        : `lent to ${loan.counterpart.name}`;
+  const needsYou = viewerRole === "lender" && loan.status === "pending";
+  const person = (
+    <Link href={`/neighbours/${loan.counterpart.id}`} className="font-bold text-ink underline decoration-ink/30 decoration-2 underline-offset-2 hover:decoration-ink">
+      {loan.counterpart.name}
+    </Link>
+  );
   return (
-    <article
-      className={cn(
-        "relative overflow-hidden rounded-xl border bg-panel",
-        loan.overdue ? "border-brick/40" : loan.status === "pending" && viewerRole === "lender" ? "border-tag" : "border-line",
-      )}
-    >
-      {loan.overdue && <span className="absolute inset-y-0 left-0 w-1 bg-brick" aria-hidden />}
-      {!loan.overdue && loan.status === "pending" && viewerRole === "lender" && <span className="absolute inset-y-0 left-0 w-1 bg-tag" aria-hidden />}
-      <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:p-5">
-        <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-moss text-shop">
-          <CategoryIcon category={loan.tool.category} size={20} strokeWidth={1.75} />
-        </span>
+    <article className={cn("sheet relative overflow-hidden", loan.overdue && "border-red")}>
+      {(loan.overdue || needsYou) && <div className={cn("h-2.5 border-b-2 border-ink", loan.overdue ? "bg-red" : "hazard")} aria-hidden />}
+      <div className="grid grid-cols-[3.5rem_1fr] items-start gap-x-4 gap-y-3 p-4 sm:grid-cols-[4rem_1fr_auto] sm:p-5">
+        <ToolPhoto url={loan.tool.photoUrl} category={loan.tool.category} name={loan.tool.name} className="aspect-square w-full" iconSize={24} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-[15px] font-semibold text-ink">
-              {loan.tool.removed ? <span>{loan.tool.name}</span> : <Link href={`/tools/${loan.tool._id}`} className="hover:text-shop">{loan.tool.name}</Link>}
+            <h3 className="font-display text-[22px] font-extrabold uppercase leading-none">
+              {loan.tool.removed ? loan.tool.name : <Link href={`/tools/${loan.tool._id}`} className="hover:underline">{loan.tool.name}</Link>}
             </h3>
             <LoanStatusBadge status={loan.status} overdue={loan.overdue} startDate={loan.startDate} />
             {loan.tool.removed && <span className="text-xs text-ink-faint">(listing removed)</span>}
           </div>
-          <p className="mt-0.5 inline-flex items-center gap-1 text-sm text-ink-soft">
-            {headline}
-            {loan.counterpart.trusted && <ShieldCheck size={13} className="text-shop" aria-label="Trusted lender" />}
+          <p className="mt-1 flex flex-wrap items-center gap-1 text-[15px] text-ink-soft">
+            {viewerRole === "borrower" ? <>from {person}</> : loan.status === "pending" ? <>{person} would like to borrow it</> : <>lent to {person}</>}
+            {loan.counterpart.trusted && <ShieldCheck size={14} className="text-shop" aria-label="Trusted lender" />}
           </p>
-          <p className="stamp mt-2 text-ink">{formatRange(loan.startDate, loan.endDate)}</p>
-          {loan.message && (
-            <blockquote className="mt-3 border-l-2 border-line pl-3 text-sm italic text-ink-soft">“{loan.message}”</blockquote>
-          )}
+          <p className="stamp mt-2 inline-block border-2 border-ink bg-manila px-2 py-0.5 text-ink">{formatRange(loan.startDate, loan.endDate)}</p>
+          {loan.message && <blockquote className="mt-3 border-l-4 border-ink/30 pl-3 text-[15px] italic text-ink-soft">“{loan.message}”</blockquote>}
           {loan.decisionNote && (
-            <p className="mt-2 text-sm text-ink-soft">
-              <span className="font-semibold text-ink">Note:</span> {loan.decisionNote}
+            <p className="mt-2 text-[15px] text-ink-soft">
+              <b className="text-ink">Note:</b> {loan.decisionNote}
             </p>
           )}
           <AutomationLine automation={loan.automation} viewerRole={viewerRole} className="mt-3" />
         </div>
-        <div className="flex flex-col items-start gap-3 sm:items-end">
+        <div className="col-span-2 flex flex-wrap items-center justify-between gap-3 sm:col-span-1 sm:flex-col sm:items-end sm:justify-start">
           <LoanActions loan={loan} />
-          <Link href={`/loans/${loan._id}`} className="inline-flex items-center gap-0.5 text-xs font-semibold text-ink-soft hover:text-shop">
-            Timeline <ChevronRight size={14} />
+          <Link
+            href={`/loans/${loan._id}`}
+            className={cn(
+              "inline-flex items-center gap-1 border-2 px-2 py-1 text-[12px] font-bold uppercase tracking-[0.05em]",
+              loan.unread ? "border-ink bg-ink text-tag" : "border-transparent text-ink hover:border-ink",
+            )}
+          >
+            <MessageSquare size={14} />
+            {loan.unread ? "New message" : "Chat & timeline"}
+            <ChevronRight size={14} />
           </Link>
         </div>
       </div>
@@ -69,13 +68,11 @@ export function LoanCard({ loan }: { loan: LoanCardData }) {
 export function LoanSection({ title, hint, loans }: { title: string; hint?: string; loans: LoanCardData[] }) {
   if (loans.length === 0) return null;
   return (
-    <section className="space-y-3">
-      <div className="flex items-baseline gap-3">
-        <h2 className="font-display text-2xl font-bold tracking-wide">{title}</h2>
-        <span className="stamp text-ink-faint">{loans.length}</span>
-        {hint && <span className="text-xs text-ink-faint">{hint}</span>}
-      </div>
-      <div className="space-y-3">
+    <section>
+      <SectionTitle count={loans.length} hint={hint}>
+        {title}
+      </SectionTitle>
+      <div className="space-y-4">
         {loans.map((l) => (
           <LoanCard key={l._id} loan={l} />
         ))}

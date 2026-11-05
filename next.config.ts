@@ -34,7 +34,8 @@ const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline' ${isDev ? "'unsafe-eval'" : ""} ${clerk.join(" ")} https://challenges.cloudflare.com`,
   `connect-src 'self' ${clerk.join(" ")} ${convexOrigins().join(" ")} https://clerk-telemetry.com`,
-  "img-src 'self' data: https://img.clerk.com",
+  // Listing photos are served from Convex storage; blob: is the local preview before upload.
+  `img-src 'self' data: blob: https://img.clerk.com ${convexOrigins()[0] ?? ""}`,
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",
   "frame-src https://challenges.cloudflare.com",

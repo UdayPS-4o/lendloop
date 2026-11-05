@@ -1,19 +1,22 @@
 import { forwardRef, type ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
-type Size = "sm" | "md";
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "dark";
+type Size = "sm" | "md" | "lg";
 
+/** Safety yellow means "do this". Red means it can't be undone. */
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-shop text-panel hover:bg-shop-deep shadow-[0_1px_0_0_rgba(0,0,0,0.25)]",
-  secondary: "bg-panel text-ink border border-line hover:border-ink-faint",
-  ghost: "text-ink-soft hover:text-ink hover:bg-ink/5",
-  danger: "bg-panel text-brick border border-brick/40 hover:bg-brick-soft",
+  primary: "press bg-tag text-ink border-2 border-ink",
+  secondary: "press bg-panel text-ink border-2 border-ink",
+  dark: "press bg-ink text-tag border-2 border-ink",
+  danger: "press bg-red text-white border-2 border-ink",
+  ghost: "text-ink underline decoration-2 decoration-transparent underline-offset-4 hover:decoration-ink",
 };
 
 const SIZES: Record<Size, string> = {
   sm: "h-8 px-3 text-[13px] gap-1.5",
   md: "h-10 px-4 text-sm gap-2",
+  lg: "h-12 px-6 text-base gap-2.5",
 };
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -32,18 +35,21 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        "inline-flex items-center justify-center rounded-lg font-semibold whitespace-nowrap transition-colors",
-        "disabled:opacity-50 disabled:pointer-events-none",
+        "inline-flex items-center justify-center font-bold whitespace-nowrap",
+        "disabled:opacity-45 disabled:pointer-events-none",
         VARIANTS[variant],
         SIZES[size],
         className,
       )}
       {...rest}
     >
-      {loading && (
-        <span className="size-3.5 rounded-full border-2 border-current border-r-transparent animate-spin" aria-hidden />
-      )}
+      {loading && <span className="size-3.5 rounded-full border-2 border-current border-r-transparent animate-spin" aria-hidden />}
       {children}
     </button>
   );
 });
+
+/** Same look for links that act like buttons. */
+export function buttonClass(variant: Variant = "primary", size: Size = "md", className?: string) {
+  return cn("inline-flex items-center justify-center font-bold whitespace-nowrap", VARIANTS[variant], SIZES[size], className);
+}

@@ -1,14 +1,15 @@
+"use client";
+
 import { Badge } from "@/components/ui/Badge";
 import type { LoanStatus } from "@/convex/lib/domain";
-
-function utcToday() {
-  return new Date().toISOString().slice(0, 10);
-}
+import { communityToday, useCommunity } from "@/lib/community";
 
 /** One vocabulary for loan state everywhere a loan appears. */
 export function LoanStatusBadge({ status, overdue, startDate }: { status: LoanStatus; overdue?: boolean; startDate?: string }) {
+  const community = useCommunity();
+  const today = communityToday(community?.timeZone);
   if (status === "approved" && overdue) return <Badge tone="red">Overdue</Badge>;
-  if (status === "approved" && startDate && startDate <= utcToday()) return <Badge tone="yellow">Out now</Badge>;
+  if (status === "approved" && startDate && startDate <= today) return <Badge tone="yellow">Out now</Badge>;
   switch (status) {
     case "pending":
       return <Badge tone="yellow">Awaiting answer</Badge>;

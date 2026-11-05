@@ -51,6 +51,9 @@ export const policy = {
   // Admins can't suspend themselves or other admins (that takes a deploy key).
   suspendMember: (a: Actor, target: { id: string; role: Role }) =>
     isAdmin(a) && target.id !== a.id && target.role !== "admin",
+  /** Admins can appoint co-admins. Removing one takes a deploy key, so no admin can lock the others out. */
+  appointAdmin: (a: Actor, target: { id: string; role: Role }) =>
+    isAdmin(a) && target.id !== a.id && target.role !== "admin",
   configureCommunity: (a: Actor) => isAdmin(a),
   handleReports: (a: Actor) => isAdmin(a),
 

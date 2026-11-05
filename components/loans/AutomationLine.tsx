@@ -47,9 +47,10 @@ export function AutomationLine({ automation, viewerRole, className }: { automati
           key={i.text}
           className={cn(
             "inline-flex items-center gap-1.5",
+            "font-semibold",
             i.tone === "ok" && "text-shop",
             i.tone === "muted" && "text-ink-faint",
-            i.tone === "warn" && "text-[#7a5a00]",
+            i.tone === "warn" && "text-ink",
             i.tone === "error" && "text-brick",
           )}
         >

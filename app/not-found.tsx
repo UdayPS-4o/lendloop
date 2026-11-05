@@ -1,17 +1,32 @@
 import Link from "next/link";
-import { Wordmark } from "@/components/layout/Wordmark";
+import { ClientWordmark } from "@/components/layout/ClientWordmark";
+import { buttonClass } from "@/components/ui/Button";
 
 export default function NotFound() {
   return (
-    <main className="pegboard flex min-h-screen flex-col items-center justify-center px-5 text-center">
-      <Wordmark href="/" />
-      <div className="mt-10 tag-shadow flex h-40 w-56 items-center justify-center bg-board/60">
-        <span className="stamp rounded border border-hole px-2 py-1 text-ink-faint">404 · not on the board</span>
-      </div>
-      <p className="mt-6 max-w-sm text-sm text-ink-soft">That page isn&apos;t hanging where you looked. It may have been moved or never existed.</p>
-      <Link href="/" className="mt-5 rounded-lg bg-shop px-4 py-2 text-sm font-semibold text-panel hover:bg-shop-deep">
-        Back to LendLoop
-      </Link>
-    </main>
+    <div className="flex min-h-screen flex-col">
+      <header className="plank">
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center px-4 sm:px-5">
+          <ClientWordmark />
+        </div>
+      </header>
+      <main className="pegboard flex flex-1 flex-col items-center justify-center px-5 py-16 text-center">
+        <div className="tag-shadow grid h-48 w-60 place-items-center">
+          <span className="font-stencil text-7xl font-black text-ink">404</span>
+        </div>
+        <h1 className="mt-8 font-stencil text-5xl font-black uppercase leading-none">Nothing on this hook</h1>
+        <p className="mt-4 max-w-sm text-[15px] font-semibold">
+          <span className="on-board">That page isn&apos;t hanging where you looked. It may have moved, or never existed.</span>
+        </p>
+        <div className="mt-7 flex flex-wrap justify-center gap-3">
+          <Link href="/board" className={buttonClass("primary")}>
+            Go to the board
+          </Link>
+          <Link href="/" className={buttonClass("secondary")}>
+            Front page
+          </Link>
+        </div>
+      </main>
+    </div>
   );
 }

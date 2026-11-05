@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { internalMutation, mutation } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
 import { audit } from "./lib/audit";
 import { approvedLoans, computeAvailability } from "./lib/availability";
 import { getCommunity } from "./lib/community";
@@ -7,7 +7,7 @@ import { localToday } from "./lib/dates";
 import { LIMITS, NOTIFY_DEFAULTS } from "./lib/domain";
 import { invalid, notFound, unauthenticated } from "./lib/errors";
 import { emitMemberEvent } from "./lib/events";
-import { getViewer, isActiveMember, memberStatus, userQuery, viewerMutation, viewerQuery } from "./lib/functions";
+import { getViewer, isActiveMember, memberStatus, userQuery, viewerMutation } from "./lib/functions";
 import { publicName } from "./lib/people";
 import { enforceRateLimit } from "./lib/rateLimit";
 import { timingSafeEqual } from "./lib/signing";
@@ -82,24 +82,33 @@ export const ensureCurrent = mutation({
   },
 });
 
-export const me = viewerQuery({
+/**
+ * The signed-in person, or null when they have no record yet (their very first
+ * visit, before ensureCurrent has run) or have deleted their account. Null is
+ * the shell's cue to create the record, so this must not throw.
+ */
+export const me = query({
   args: {},
-  returns: v.object({
-    _id: v.id("users"),
-    name: v.string(),
-    publicName: v.string(),
-    email: v.union(v.string(), v.null()),
-    imageUrl: v.union(v.string(), v.null()),
-    role: vRole,
-    trustedLender: v.boolean(),
-    status: vMemberStatus,
-    statusReason: v.union(v.string(), v.null()),
-    area: v.union(v.string(), v.null()),
-    memberSince: v.union(v.number(), v.null()),
-    notify: v.object({ requests: v.boolean(), updates: v.boolean(), messages: v.boolean() }),
-  }),
+  returns: v.union(
+    v.null(),
+    v.object({
+      _id: v.id("users"),
+      name: v.string(),
+      publicName: v.string(),
+      email: v.union(v.string(), v.null()),
+      imageUrl: v.union(v.string(), v.null()),
+      role: vRole,
+      trustedLender: v.boolean(),
+      status: vMemberStatus,
+      statusReason: v.union(v.string(), v.null()),
+      area: v.union(v.string(), v.null()),
+      memberSince: v.union(v.number(), v.null()),
+      notify: v.object({ requests: v.boolean(), updates: v.boolean(), messages: v.boolean() }),
+    }),
+  ),
   handler: async (ctx) => {
-    const u = ctx.user;
+    const u = await getViewer(ctx);
+    if (!u || memberStatus(u) === "left") return null;
     return {
       _id: u._id,
       name: u.name,
