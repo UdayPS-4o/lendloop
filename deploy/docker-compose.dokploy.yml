@@ -1,0 +1,109 @@
+# LendLoop automation stack for Dokploy: n8n + Postgres + Mailpit.
+#
+# Dokploy's Traefik terminates TLS, so there is no Caddy here (compare
+# deploy/docker-compose.yml). Dokploy checks the repo out and runs compose from
+# this folder, so ../n8n resolves to the repo's n8n/ directory.
+#
+# Required env (Dokploy → Environment): POSTGRES_PASSWORD, MAILPIT_UI_PASSWORD,
+# N8N_ENCRYPTION_KEY, LENDLOOP_WEBHOOK_TOKEN, LENDLOOP_EVENTS_SIGNING_KEYS,
+# LENDLOOP_CALLBACK_SIGNING_KEYS. Optional: TIMEZONE, SMTP_*, LENDLOOP_ALERT_WEBHOOK_URL.
+#
+# Dokploy domains (Traefik) should expose only what is meant to be public:
+#   fluence-n8n.udayps.com  path /webhook/lendloop-  → n8n:5678
+#   fluence-n8n.udayps.com  path /healthz            → n8n:5678
+#   fluence-mail.udayps.com                          → mailpit:8025 (basic-auth)
+# The n8n editor stays on the server's 127.0.0.1:5678 (SSH tunnel).
+name: lendloop-dokploy
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: n8n
+      POSTGRES_USER: n8n
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U n8n -d n8n"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  mailpit:
+    image: axllent/mailpit:v1.33
+    restart: unless-stopped
+    expose:
+      - "8025"
+      - "1025"
+    environment:
+      MP_MAX_MESSAGES: "500"
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+      MP_UI_AUTH: admin:${MAILPIT_UI_PASSWORD}
+
+  n8n:
+    image: ${N8N_IMAGE:-docker.n8n.io/n8nio/n8n:2.46.6}
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/bootstrap/entrypoint.sh"]
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      N8N_LISTEN_ADDRESS: 0.0.0.0
+      N8N_HOST: fluence-n8n.udayps.com
+      N8N_PROTOCOL: https
+      N8N_WEBHOOK_URL: https://fluence-n8n.udayps.com/
+      N8N_PROXY_HOPS: "1"
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_DATABASE: n8n
+      DB_POSTGRESDB_USER: n8n
+      DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
+      LENDLOOP_EVENTS_SIGNING_KEYS: ${LENDLOOP_EVENTS_SIGNING_KEYS}
+      LENDLOOP_CALLBACK_SIGNING_KEYS: ${LENDLOOP_CALLBACK_SIGNING_KEYS}
+      LENDLOOP_WEBHOOK_TOKEN: ${LENDLOOP_WEBHOOK_TOKEN}
+      LENDLOOP_CONVEX_SITE_URL: https://fluence-site.udayps.com
+      LENDLOOP_APP_URL: https://fluence.udayps.com
+      LENDLOOP_MAIL_FROM: "LendLoop <no-reply@udayps.com>"
+      LENDLOOP_ALERT_WEBHOOK_URL: ${LENDLOOP_ALERT_WEBHOOK_URL:-}
+      GENERIC_TIMEZONE: ${TIMEZONE:-Asia/Kolkata}
+      TZ: ${TIMEZONE:-Asia/Kolkata}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_TEMPLATES_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_DISABLED_MODULES: mcp-registry,promotions
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
+      NODE_FUNCTION_ALLOW_EXTERNAL: ""
+      N8N_RUNNERS_TASK_TIMEOUT: "60"
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "168"
+      EXECUTIONS_DATA_PRUNE_MAX_COUNT: "5000"
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ../n8n/workflows:/workflows:ro
+      - ../n8n/bootstrap:/bootstrap:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5678/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+volumes:
+  n8n_data:
+  postgres_data:
