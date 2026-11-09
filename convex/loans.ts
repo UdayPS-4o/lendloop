@@ -546,10 +546,11 @@ export const get = userQuery({
       .withIndex("by_loan", (q) => q.eq("loanId", loanId))
       .collect();
     for (const r of reminders) {
+      const what = r.kind === "due_soon" ? "Due-tomorrow heads-up" : "Overdue reminder";
       if (r.status === "sent") {
-        push({ at: r.settledAt ?? r._creationTime, kind: "reminder", title: youAreOwner ? "Overdue reminder sent to the borrower" : "Overdue reminder sent to you", detail: r.channel ? `via ${r.channel}` : null, tone: "warn" });
+        push({ at: r.settledAt ?? r._creationTime, kind: "reminder", title: youAreOwner ? `${what} sent to the borrower` : `${what} sent to you`, detail: r.channel ? `via ${r.channel}` : null, tone: r.kind === "due_soon" ? "neutral" : "warn" });
       } else if (r.status === "failed") {
-        push({ at: r.settledAt ?? r._creationTime, kind: "reminder", title: "Overdue reminder failed", detail: "Will retry on the next daily run.", tone: "error" });
+        push({ at: r.settledAt ?? r._creationTime, kind: "reminder", title: `${what} failed`, detail: r.kind === "due_soon" ? "Not retried: the loan is overdue the day after." : "Will retry on the next daily run.", tone: "error" });
       }
     }
 

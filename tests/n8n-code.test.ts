@@ -83,6 +83,19 @@ describe("n8n signs → Convex verifies", () => {
     expect(check(out.json, AUDIENCES.convexReminders).ok).toBe(false);
   });
 
+  it("due-tomorrow claim and run summary", async () => {
+    const [claim] = await run("due-soon-reminders.json", "Sign claim", { executionId: "902" });
+    expect(JSON.parse(claim.json.body)).toEqual({ runId: "902" });
+    expect(check(claim.json, AUDIENCES.convexDueSoonClaim).ok).toBe(true);
+    expect(check(claim.json, AUDIENCES.convexOverdueClaim).ok).toBe(false); // can't be replayed against the overdue claim
+
+    const [summary] = await run("due-soon-reminders.json", "Summarize run", {
+      nodes: { "Claim due-soon loans": { items: [{}, {}] }, "Sign claim": { startedAt: 1700000000000 } },
+    });
+    expect(JSON.parse(summary.json.body)).toMatchObject({ workflow: "due-soon-reminders", claimed: 2, sent: 0, failed: 0 });
+    expect(check(summary.json, AUDIENCES.convexRuns).ok).toBe(true);
+  });
+
   it("delivery receipt", async () => {
     const out = await run("loan-event-notifications.json", "Sign receipt", { nodes: { "Compose notification": { eventId: event.eventId, channel: "email" } } });
     expect(JSON.parse(out.json.body)).toEqual({ eventId: event.eventId, channel: "email", executionId: "77" });
@@ -117,6 +130,26 @@ describe("email composition", () => {
     expect(out.json.html).not.toContain("<script>");
     expect(out.json.text).toContain("http://app.test");
     expect(out.json.to).toBe("alice@example.com");
+  });
+
+  it("due-tomorrow heads-up: escaped, one-line subject, safe link, only the borrower's address", async () => {
+    const item = {
+      idempotencyKey: "duesoon:jh7abc:2026-11-04",
+      community: "<b>Street</b>",
+      borrower: { firstName: "Bob\r\nBcc: x@evil.test", email: "bob@example.com" },
+      tool: { name: '<img src=x onerror="alert(1)">' },
+      dueDate: "2026-11-05",
+      loanUrl: "javascript:alert(1)",
+    };
+    const out = await run("due-soon-reminders.json", "Compose reminder", { json: item });
+    expect(out.json).toMatchObject({ idempotencyKey: item.idempotencyKey, channel: "email", to: "bob@example.com" });
+    expect(out.json.subject).not.toMatch(/[\r\n]/);
+    expect(out.json.html).not.toContain("<img");
+    expect(out.json.html).not.toContain("javascript:");
+    expect(out.json.html).toContain("Settings");
+    expect(out.json.text).toContain("http://app.test");
+    const noEmail = await run("due-soon-reminders.json", "Compose reminder", { json: { ...item, borrower: { firstName: "Bob", email: null } } });
+    expect(noEmail.json.channel).toBe("log");
   });
 
   it("only ever mails the recipient, and carries the reference id", async () => {

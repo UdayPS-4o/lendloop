@@ -24,6 +24,7 @@ const OUT = join(ROOT, "workflows");
 export const WORKFLOW_IDS = {
   notify: "LendLoopNotify01",
   overdue: "LendLoopOverdue1",
+  dueSoon: "LendLoopDueSoon01",
   errors: "LendLoopErrors01",
 } as const;
 
@@ -345,7 +346,74 @@ function overdueWorkflow() {
 }
 
 // ---------------------------------------------------------------------------
-// 3. Error handler
+// 3. Due-tomorrow heads-up (daily)
+// ---------------------------------------------------------------------------
+
+function dueSoonWorkflow() {
+  const wf = new Workflow(WORKFLOW_IDS.dueSoon, "LendLoop · Due-tomorrow heads-up (daily)", PRIVACY_SETTINGS);
+  wf.note(
+    "About",
+    [-80, -300],
+    [
+      "## Due-tomorrow heads-up",
+      "Daily at 09:05 (missed runs are **coalesced**). Same pull → lease → write-back design as the overdue workflow.",
+      "",
+      "1. **Claim**: Convex leases tomorrow's heads-ups to this execution. Borrowers who opted out (Settings → Emails) are filtered out *in Convex*, so n8n never sees their address.",
+      "2. Per loan: dedupe (`key#attempt`) → email → signed write-back (`sent` / `failed`), idempotent on `duesoon:<loan>:<date>`.",
+      "3. **Always** post a run summary; any failed email fails the execution → error workflow → alert in the app.",
+    ].join("\n"),
+    [560, 260],
+    5,
+  );
+  const schedule = wf.add("Every day at 09:05", "n8n-nodes-base.scheduleTrigger", 1.4, [0, 0], {
+    rule: { interval: [{ field: "cronExpression", expression: "5 9 * * *" }] },
+    // If n8n was down at 09:05, run the missed execution when it comes back.
+    misfirePolicy: "coalesce",
+  });
+  const signClaim = codeNode(wf, "Sign claim", [220, 0], code("duesoon/sign-claim.js", { signing: true }));
+  const claim = postToConvex(wf, "Claim due-soon loans", [440, 0], "/integrations/n8n/due-soon/claim");
+  const fanOut = codeNode(wf, "One item per reminder", [660, -120], code("overdue/fan-out.js"));
+  const dedupe = wf.add("Skip already-processed", "n8n-nodes-base.removeDuplicates", 2, [880, -120], {
+    operation: "removeItemsSeenInPreviousExecutions",
+    dedupeValue: "={{ $json.dedupeKey }}",
+    options: { scope: "workflow", historySize: 10000 },
+  });
+  const compose = codeNode(wf, "Compose reminder", [1100, -120], code("duesoon/compose-reminder.js"), "each");
+  const hasEmail = ifTrue(wf, "Borrower has email?", [1320, -120], "={{ $json.channel === 'email' }}");
+  const email = sendEmail(wf, "Email heads-up", [1540, -220], { onError: "continueErrorOutput" });
+  const log = codeNode(wf, "Log mock reminder", [1540, -20], code("duesoon/log-mock.js"), "each");
+  const sent = codeNode(wf, "Mark sent", [1760, -260], code("overdue/mark-sent.js"), "each");
+  const failed = codeNode(wf, "Mark failed", [1760, -140], code("overdue/mark-failed.js"), "each");
+  const signWb = codeNode(wf, "Sign write-back", [1980, -120], code("overdue/sign-writeback.js", { signing: true }), "each");
+  const writeBack = postToConvex(wf, "Write reminder status", [2200, -120], "/integrations/n8n/reminders");
+
+  // Lower branch: executionOrder v1 runs it after the upper branch completes.
+  const summarize = codeNode(wf, "Summarize run", [660, 160], code("duesoon/summarize-run.js", { signing: true }));
+  const postRun = postToConvex(wf, "Report run to Convex", [880, 160], "/integrations/n8n/runs");
+  const failIfErrors = codeNode(wf, "Fail if any reminder failed", [1100, 160], code("duesoon/fail-if-errors.js"));
+
+  wf.connect(schedule, signClaim);
+  wf.connect(signClaim, claim);
+  wf.connect(claim, fanOut);
+  wf.connect(claim, summarize);
+  wf.connect(fanOut, dedupe);
+  wf.connect(dedupe, compose);
+  wf.connect(compose, hasEmail);
+  wf.connect(hasEmail, email, 0);
+  wf.connect(hasEmail, log, 1);
+  wf.connect(email, sent, 0);
+  wf.connect(email, failed, 1);
+  wf.connect(log, sent);
+  wf.connect(sent, signWb);
+  wf.connect(failed, signWb);
+  wf.connect(signWb, writeBack);
+  wf.connect(summarize, postRun);
+  wf.connect(postRun, failIfErrors);
+  return wf;
+}
+
+// ---------------------------------------------------------------------------
+// 4. Error handler
 // ---------------------------------------------------------------------------
 
 function errorWorkflow() {
@@ -408,6 +476,7 @@ function errorWorkflow() {
 const FILES: Record<string, () => Workflow> = {
   "loan-event-notifications.json": notifyWorkflow,
   "overdue-reminders.json": overdueWorkflow,
+  "due-soon-reminders.json": dueSoonWorkflow,
   "error-handler.json": errorWorkflow,
 };
 

@@ -43,7 +43,15 @@ export default defineSchema({
     memberSince: v.optional(v.number()),
     statusChangedBy: v.optional(v.id("users")),
     statusReason: v.optional(v.string()),
-    notify: v.optional(v.object({ requests: v.boolean(), updates: v.boolean(), messages: v.boolean() })),
+    notify: v.optional(
+      v.object({
+        requests: v.boolean(),
+        updates: v.boolean(),
+        messages: v.boolean(),
+        /** "Due tomorrow" heads-up. Absent on older records = on. */
+        reminders: v.optional(v.boolean()),
+      }),
+    ),
   })
     .index("by_token", ["tokenIdentifier"])
     .index("by_email", ["email"])
@@ -188,6 +196,8 @@ export default defineSchema({
    */
   reminders: defineTable({
     key: v.string(),
+    /** Absent = "overdue" (records from before the due-soon heads-up existed). */
+    kind: v.optional(v.union(v.literal("overdue"), v.literal("due_soon"))),
     loanId: v.id("loans"),
     asOfDate: v.string(),
     status: v.union(

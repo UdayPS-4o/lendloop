@@ -139,7 +139,7 @@ export const deleteAccount = viewerMutation({
       trustedAt: undefined,
       trustedBy: undefined,
       status: "left",
-      notify: { requests: false, updates: false, messages: false },
+      notify: { requests: false, updates: false, messages: false, reminders: false },
     });
 
     const identity = await ctx.auth.getUserIdentity();

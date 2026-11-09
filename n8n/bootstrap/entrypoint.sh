@@ -25,7 +25,7 @@ log "credentials provisioned from environment"
 if [ "${LENDLOOP_SKIP_WORKFLOW_IMPORT:-false}" != "true" ]; then
   n8n import:workflow --separate --input=/workflows
   # n8n 2.x only runs *published* workflows — including the error workflow.
-  for id in LendLoopNotify01 LendLoopOverdue1 LendLoopErrors01; do
+  for id in LendLoopNotify01 LendLoopOverdue1 LendLoopDueSoon01 LendLoopErrors01; do
     n8n publish:workflow --id="$id"
   done
   log "workflows imported and published"

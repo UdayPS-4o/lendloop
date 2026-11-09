@@ -6,7 +6,7 @@ Next.js 16 (App Router) · Clerk · Convex · n8n (Docker) · TypeScript end to 
 
 **Running it for your own street?** [docs/DEPLOY.md](docs/DEPLOY.md) takes you from nothing to a live, invite-only library in about an hour, on free tiers plus one small server.
 
-![The board: every tool is a tag on the pegboard; an ON LOAN stamp means it's out](docs/screenshots/board.png)
+![The board: every tool with its availability, filterable by category](docs/screenshots/board.png)
 
 ---
 
@@ -37,6 +37,7 @@ Deep dives: [docs/DEPLOY.md](docs/DEPLOY.md) (runbook for a real community) · [
 | RBAC enforced in Convex | `convex/lib/functions.ts` (authn wrappers) + `convex/lib/policy.ts` (one pure policy table) |
 | n8n: request-notification webhook | `n8n/workflows/loan-event-notifications.json` |
 | n8n: daily overdue workflow that fetches from Convex, emails, writes status back | `n8n/workflows/overdue-reminders.json` |
+| Extra: a once-per-loan "due back tomorrow" heads-up that borrowers can switch off | `n8n/workflows/due-soon-reminders.json`, `convex/integrations.ts › claimDueSoon`, Settings → Emails |
 | HMAC both ways, secrets only in env / n8n credentials | `convex/lib/signing.ts` ⇄ `n8n/src/code/_signing.js`, `n8n/bootstrap/` |
 | Idempotent write-backs, retries, error workflow | reminder leases keyed `reminder:<loanId>:<date>`, outbox retries, `n8n/workflows/error-handler.json` |
 | Bonus: automation activity per loan | `AutomationLine` on every loan card + the loan timeline (`app/(app)/loans/[loanId]`) |
@@ -75,7 +76,7 @@ Deep dives: [docs/DEPLOY.md](docs/DEPLOY.md) (runbook for a real community) · [
 - **Data minimisation as a contract.** Emails are *pointers, not copies*. n8n gets first names, the recipient's email address, a tool name, dates and a link back, and nothing else. The test suite pins this.
 - **One-command wiring** (`npm run setup`): it generates every secret, writes `n8n/.env` (mode 600) and configures Convex. `--rotate` rotates keys with no downtime.
 - **A workflow policy linter in CI.** If a workflow edited in the n8n UI and re-exported drops a security property (signature check, retries, error workflow, no literal secrets…), the build fails.
-- **89 tests** covering:
+- **95 tests** covering:
   - the permission matrix
   - the state machine
   - signing in both directions, *including the actual n8n Code nodes*
@@ -336,12 +337,13 @@ Design choices worth calling out:
 
 ## The n8n integration
 
-Three workflows. Their sources are in `n8n/src`, and `npm run n8n:build` exports them to `n8n/workflows/*.json`.
+Four workflows. Their sources are in `n8n/src`, and `npm run n8n:build` exports them to `n8n/workflows/*.json`.
 
 | Workflow | Trigger | What it does |
 |---|---|---|
 | **Loan event notifications** (`LendLoopNotify01`) | Webhook `POST /webhook/lendloop-loan-events` (bearer token + HMAC) | verify → 202/401 → dedupe on `eventId` → compose (escaped HTML + text) → email → signed receipt back to Convex |
 | **Overdue reminders** (`LendLoopOverdue1`) | Schedule, daily 09:00 (`GENERIC_TIMEZONE`), plus a signed run-now webhook | signed claim → one item per reminder → dedupe on `key#attempt` → email → signed write-back (sent/failed) → signed run summary → fail the execution if any reminder failed |
+| **Due-tomorrow heads-up** (`LendLoopDueSoon01`) | Schedule, daily 09:05 (`GENERIC_TIMEZONE`) | signed claim (Convex leaves out anyone who opted out in Settings → Emails, so n8n never sees their address) → one item per loan → dedupe → email → signed write-back → signed run summary. Same lease design as the overdue run, keyed `duesoon:<loanId>:<date>` |
 | **Error handler** (`LendLoopErrors01`) | Error trigger, set as `errorWorkflow` on the others | builds a *redacted* report (email addresses scrubbed, length-capped) → signed POST to Convex → optional Slack/Discord alert |
 
 ### Signature scheme (both directions)
@@ -353,7 +355,7 @@ MAC input:            "lendloop-v1\n" + t + "\n" + audience + "\n" + rawBody
 
 - **Over the raw body**: webhooks run with `rawBody: true`, and Convex verifies before parsing.
 - **Timestamped**: ±300 s skew, which bounds replay. Receivers are idempotent anyway.
-- **Audience-bound**: each endpoint has its own audience (`n8n:loan-events`, `n8n:overdue-run`, `convex:overdue-claim`, `convex:reminders`, `convex:receipts`, `convex:failures`, `convex:runs`).
+- **Audience-bound**: each endpoint has its own audience (`n8n:loan-events`, `n8n:overdue-run`, `convex:overdue-claim`, `convex:duesoon-claim`, `convex:reminders`, `convex:receipts`, `convex:failures`, `convex:runs`).
 - **Keyrings with key ids**: `kid:secret,kid:secret`. The first key signs and all keys verify, so rotation needs no downtime (`npm run setup -- --rotate`; three-step runbook in [SECURITY.md](docs/SECURITY.md#5-key-management-runbook)). Secrets must be at least 32 characters, and comparison is constant-time.
 - **Separate secrets per direction**: `EVENTS` (Convex → n8n) and `CALLBACK` (n8n → Convex). A leaked n8n-side key can't forge events *into* n8n, and the other way round.
 - **Defence in depth on the n8n side**: the webhook node also requires a bearer token stored as an n8n *credential*, so junk traffic dies before an execution is even created.
@@ -369,7 +371,7 @@ Convex's inbound routes each do the same four things: cap the body at 64 KB, ver
 | Bounded retries | 10 attempts, equal-jitter exponential backoff (5 s → 15 min cap), permanent 4xx → dead letter immediately |
 | Crash safety | 60 s delivery lease + 1-minute sweeper cron |
 | Proof of delivery | Signed receipt per sent email; alert if a delivered event has no receipt after 10 min |
-| Idempotent reminders | Natural key `reminder:<loanId>:<YYYY-MM-DD>`, 15-min claim lease, `sent` is terminal, conflicting write-backs get `409` |
+| Idempotent reminders | Natural key `reminder:<loanId>:<YYYY-MM-DD>` (`duesoon:…` for the heads-up), 15-min claim lease, `sent` is terminal, conflicting write-backs get `409` |
 | "Is the automation even running?" | Each run posts a summary; dead-man's switch alerts after 26 h of silence, and Convex posts that alert to chat itself, not through n8n |
 | Failures go somewhere | Error workflow → redacted report → control room "Failures" (acknowledge to clear) + optional chat alert |
 | Safe to re-import | The bootstrap re-imports and publishes workflows from the repo on every start (`LENDLOOP_SKIP_WORKFLOW_IMPORT=true` keeps UI edits) |
@@ -455,7 +457,7 @@ Membership emails ("someone wants to join" to admins, "you're in" to the newcome
 npm run verify
 ```
 
-`verify` runs typecheck, eslint, 89 tests, the workflow-sync check and the workflow policy lint.
+`verify` runs typecheck, eslint, 95 tests, the workflow-sync check and the workflow policy lint.
 
 | Suite | What it proves |
 |---|---|

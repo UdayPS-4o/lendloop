@@ -61,7 +61,7 @@ Next.js is *not* a trust boundary. `proxy.ts` only redirects signed-out visitors
 | Someone discovers the webhook URL and posts fake events (phishing emails "from" LendLoop) | **Two independent checks.** (1) The n8n Webhook node requires a bearer token held as an n8n credential, so a request without it is rejected before an execution exists. (2) The first Code node verifies the HMAC. An attacker needs both secrets. |
 | Tampering in transit | HMAC-SHA256 over the **raw** body (`rawBody: true`); verification runs before anything is parsed. |
 | Replay of a captured event | Timestamp in the MAC, ±300 s window; n8n also drops redelivered `eventId`s. |
-| Replaying a signature against a different endpoint | The audience (`n8n:loan-events`, `n8n:overdue-run`) is inside the MAC. |
+| Replaying a signature against a different endpoint | The audience (`n8n:loan-events`, `n8n:overdue-run`, `convex:overdue-claim`, `convex:duesoon-claim`, …) is inside the MAC. |
 | Key compromise | Keys have ids. Rotate by prepending a new key (`npm run setup -- --rotate`), then drop the old one. Each direction has its own keyring. |
 | A misconfigured or forged event loops forever | A 401 from n8n is a permanent failure: dead-lettered immediately, an alert opens, and an admin decides whether to replay. |
 

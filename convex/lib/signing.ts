@@ -31,6 +31,7 @@ export const AUDIENCES = {
   n8nLoanEvents: "n8n:loan-events",
   n8nOverdueRun: "n8n:overdue-run",
   convexOverdueClaim: "convex:overdue-claim",
+  convexDueSoonClaim: "convex:duesoon-claim",
   convexReminders: "convex:reminders",
   convexReceipts: "convex:receipts",
   convexFailures: "convex:failures",

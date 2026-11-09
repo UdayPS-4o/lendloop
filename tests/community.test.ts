@@ -260,7 +260,7 @@ describe("arranging a loan", () => {
 
   it("respects notification preferences", async () => {
     const { alice, bob, drillId, outbox } = await lendingPair();
-    await alice.mutation(api.users.setNotifications, { requests: false, updates: true, messages: true });
+    await alice.mutation(api.users.setNotifications, { requests: false, updates: true, messages: true, reminders: true });
     const before = (await outbox()).length;
     await bob.mutation(api.loans.request, { toolId: drillId, startDate: addDays(TODAY, 10), endDate: addDays(TODAY, 11) });
     expect((await outbox()).length).toBe(before);

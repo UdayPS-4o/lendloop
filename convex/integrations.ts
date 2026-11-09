@@ -1,7 +1,9 @@
 import { v } from "convex/values";
-import { internalMutation } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
+import { internalMutation, type MutationCtx } from "./_generated/server";
 import { raiseAlert, resolveAlert } from "./lib/alerts";
-import { daysBetween, localToday } from "./lib/dates";
+import { addDays, daysBetween, localToday } from "./lib/dates";
+import { NOTIFY_DEFAULTS } from "./lib/domain";
 import { firstName } from "./lib/people";
 
 /**
@@ -11,7 +13,7 @@ import { firstName } from "./lib/people";
  *
  * Every handler is idempotent on a natural key, so n8n's HTTP retries (and
  * humans re-running executions) converge on the same state:
- *   claim     → reminder:<loanId>:<date>   (+ lease owner = n8n execution id)
+ *   claim     → reminder:<loanId>:<date> | duesoon:<loanId>:<date>   (+ lease owner = n8n execution id)
  *   reminders → reminder key
  *   receipts  → outbox eventId
  *   failures  → n8n execution id
@@ -22,77 +24,151 @@ const REMINDER_LEASE_MS = 15 * 60_000;
 const MAX_CLAIM = 100;
 
 export const reminderKey = (loanId: string, asOf: string) => `reminder:${loanId}:${asOf}`;
+export const dueSoonKey = (loanId: string, asOf: string) => `duesoon:${loanId}:${asOf}`;
+
+type ReminderKind = "overdue" | "due_soon";
 
 /**
- * Lease today's overdue reminders to one n8n execution.
+ * Lease one reminder per loan to the n8n execution `runId`.
  *
  * A reminder is handed out only if nobody else holds a live lease and it
- * hasn't been sent today, so two overlapping runs (manual + scheduled, or a
+ * hasn't been sent already, so two overlapping runs (manual + scheduled, or a
  * retry storm) can never both email the same borrower. Calling again with the
  * same runId returns the same set — the claim itself is retry-safe.
+ * `build` returns the payload for the loan, or null to skip it *before* a
+ * lease is taken (e.g. the borrower opted out).
  */
+async function leaseReminders<T>(
+  ctx: MutationCtx,
+  opts: {
+    runId: string;
+    kind: ReminderKind;
+    asOf: string;
+    loans: Doc<"loans">[];
+    keyFor: (loanId: string, asOf: string) => string;
+    build: (loan: Doc<"loans">, attempt: number, key: string) => Promise<T | null>;
+  },
+) {
+  const now = Date.now();
+  const items: T[] = [];
+  let skipped = 0;
+  for (const loan of opts.loans) {
+    if (items.length >= MAX_CLAIM) break;
+    const key = opts.keyFor(loan._id, opts.asOf);
+    const existing = await ctx.db
+      .query("reminders")
+      .withIndex("by_key", (q) => q.eq("key", key))
+      .unique();
+    let attempt = 1;
+    if (existing) {
+      const heldByOther = existing.status === "claimed" && existing.claimedBy !== opts.runId && existing.leaseUntil > now;
+      if (existing.status === "sent" || heldByOther) {
+        skipped++;
+        continue;
+      }
+      // Same run asking again (HTTP retry) → same attempt. A previously
+      // failed or abandoned (lease expired) reminder → next attempt.
+      attempt = existing.claimedBy === opts.runId && existing.status === "claimed" ? existing.attempts : existing.attempts + 1;
+    }
+    const item = await opts.build(loan, attempt, key);
+    if (item === null) {
+      skipped++;
+      continue;
+    }
+    if (existing) {
+      await ctx.db.patch(existing._id, { status: "claimed", claimedBy: opts.runId, leaseUntil: now + REMINDER_LEASE_MS, attempts: attempt });
+    } else {
+      await ctx.db.insert("reminders", {
+        key,
+        kind: opts.kind,
+        loanId: loan._id,
+        asOfDate: opts.asOf,
+        status: "claimed",
+        claimedBy: opts.runId,
+        leaseUntil: now + REMINDER_LEASE_MS,
+        attempts: 1,
+      });
+    }
+    items.push(item);
+  }
+  const community = await ctx.db.query("community").first();
+  return { items, skipped, leaseExpiresAt: now + REMINDER_LEASE_MS, community: { name: community?.name ?? "LendLoop" } };
+}
+
+const appUrl = () => (process.env.APP_URL ?? "http://localhost:3000").replace(/\/+$/, "");
+
+/** Lease today's overdue reminders to one n8n execution (see leaseReminders). */
 export const claimOverdue = internalMutation({
   args: { runId: v.string() },
   handler: async (ctx, { runId }) => {
-    const now = Date.now();
-    const asOf = localToday(now);
-    const appUrl = (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+    const asOf = localToday();
     const overdue = await ctx.db
       .query("loans")
       .withIndex("by_status_end", (q) => q.eq("status", "approved").lt("endDate", asOf))
       .take(500);
-
-    const items = [];
-    let skipped = 0;
-    for (const loan of overdue) {
-      if (items.length >= MAX_CLAIM) break;
-      const key = reminderKey(loan._id, asOf);
-      const existing = await ctx.db
-        .query("reminders")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .unique();
-      let attempt = 1;
-      if (existing) {
-        const heldByOther = existing.status === "claimed" && existing.claimedBy !== runId && existing.leaseUntil > now;
-        if (existing.status === "sent" || heldByOther) {
-          skipped++;
-          continue;
-        }
-        // Same run asking again (HTTP retry) → same attempt. A previously
-        // failed or abandoned (lease expired) reminder → next attempt.
-        attempt = existing.claimedBy === runId && existing.status === "claimed" ? existing.attempts : existing.attempts + 1;
-        await ctx.db.patch(existing._id, {
-          status: "claimed",
-          claimedBy: runId,
-          leaseUntil: now + REMINDER_LEASE_MS,
-          attempts: attempt,
-        });
-      } else {
-        await ctx.db.insert("reminders", {
-          key,
+    const leased = await leaseReminders(ctx, {
+      runId,
+      kind: "overdue",
+      asOf,
+      loans: overdue,
+      keyFor: reminderKey,
+      build: async (loan, attempt, key) => {
+        const [borrower, tool] = await Promise.all([ctx.db.get(loan.borrowerId), ctx.db.get(loan.toolId)]);
+        // Minimal reminder contract: who to remind, about what, how late.
+        return {
+          idempotencyKey: key,
+          attempt,
           loanId: loan._id,
-          asOfDate: asOf,
-          status: "claimed",
-          claimedBy: runId,
-          leaseUntil: now + REMINDER_LEASE_MS,
-          attempts: 1,
-        });
-      }
-      const [borrower, tool] = await Promise.all([ctx.db.get(loan.borrowerId), ctx.db.get(loan.toolId)]);
-      // Minimal reminder contract: who to remind, about what, how late.
-      items.push({
-        idempotencyKey: key,
-        attempt,
-        loanId: loan._id,
-        borrower: { firstName: firstName(borrower), email: borrower?.email ?? null },
-        tool: { name: tool?.name ?? "a borrowed tool" },
-        dueDate: loan.endDate,
-        daysOverdue: daysBetween(loan.endDate, asOf),
-        loanUrl: `${appUrl}/loans/${loan._id}`,
-      });
-    }
-    const community = await ctx.db.query("community").first();
-    return { asOf, runId, leaseExpiresAt: now + REMINDER_LEASE_MS, skipped, community: { name: community?.name ?? "LendLoop" }, items };
+          borrower: { firstName: firstName(borrower), email: borrower?.email ?? null },
+          tool: { name: tool?.name ?? "a borrowed tool" },
+          dueDate: loan.endDate,
+          daysOverdue: daysBetween(loan.endDate, asOf),
+          loanUrl: `${appUrl()}/loans/${loan._id}`,
+        };
+      },
+    });
+    return { asOf, runId, leaseExpiresAt: leased.leaseExpiresAt, skipped: leased.skipped, community: leased.community, items: leased.items };
+  },
+});
+
+/**
+ * Lease tomorrow's "due back" heads-ups: approved loans that have started and
+ * end tomorrow (community time). Borrowers who switched the heads-up off, or
+ * who aren't active members, are filtered out *here*, so n8n never even sees
+ * their address. One heads-up per loan: it's keyed on the day before the end
+ * date, and a loan only ever has one such day.
+ */
+export const claimDueSoon = internalMutation({
+  args: { runId: v.string() },
+  handler: async (ctx, { runId }) => {
+    const asOf = localToday();
+    const dueDate = addDays(asOf, 1);
+    const ending = await ctx.db
+      .query("loans")
+      .withIndex("by_status_end", (q) => q.eq("status", "approved").eq("endDate", dueDate))
+      .take(500);
+    const leased = await leaseReminders(ctx, {
+      runId,
+      kind: "due_soon",
+      asOf,
+      loans: ending.filter((loan: Doc<"loans">) => loan.startDate <= asOf),
+      keyFor: dueSoonKey,
+      build: async (loan, attempt, key) => {
+        const [borrower, tool] = await Promise.all([ctx.db.get(loan.borrowerId), ctx.db.get(loan.toolId)]);
+        if (!borrower || (borrower.status ?? "active") !== "active") return null;
+        if (!{ ...NOTIFY_DEFAULTS, ...borrower.notify }.reminders) return null;
+        return {
+          idempotencyKey: key,
+          attempt,
+          loanId: loan._id,
+          borrower: { firstName: firstName(borrower), email: borrower.email ?? null },
+          tool: { name: tool?.name ?? "a borrowed tool" },
+          dueDate,
+          loanUrl: `${appUrl()}/loans/${loan._id}`,
+        };
+      },
+    });
+    return { asOf, runId, leaseExpiresAt: leased.leaseExpiresAt, skipped: leased.skipped, community: leased.community, items: leased.items };
   },
 });
 
@@ -129,7 +205,7 @@ export const settleReminder = internalMutation({
       settledAt: now,
       leaseUntil: now,
     });
-    if (args.status === "sent") {
+    if (args.status === "sent" && (reminder.kind ?? "overdue") === "overdue") {
       const loan = await ctx.db.get(reminder.loanId);
       if (loan) {
         await ctx.db.patch(loan._id, {

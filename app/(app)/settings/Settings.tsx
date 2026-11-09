@@ -40,7 +40,7 @@ export function Settings() {
   return (
     <div className="mx-auto max-w-3xl">
       {!member && (
-        <Link href="/board" className="mb-6 inline-flex items-center gap-1.5 bg-ink px-2 py-1 text-[13px] font-bold uppercase tracking-[0.05em] text-manila hover:text-tag">
+        <Link href="/board" className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-ink-faint no-underline hover:text-ink">
           <ArrowLeft size={15} strokeWidth={2.5} /> Back
         </Link>
       )}
@@ -93,11 +93,11 @@ export function Settings() {
 function Panel({ title, hint, children, danger }: { title: string; hint?: ReactNode; children: ReactNode; danger?: boolean }) {
   return (
     <section className="sheet overflow-hidden">
-      <div className={danger ? "border-b-[2.5px] border-ink bg-red px-5 py-2.5" : "border-b-[2.5px] border-ink bg-manila px-5 py-2.5"}>
-        <h2 className={danger ? "font-display text-xl font-extrabold uppercase tracking-[0.03em] text-white" : "font-display text-xl font-extrabold uppercase tracking-[0.03em]"}>
+      <div className={danger ? "border-b border-line bg-brick-soft px-5 py-2.5" : "border-b border-line bg-manila px-5 py-2.5"}>
+        <h2 className={danger ? "text-lg font-semibold text-brick" : "text-lg font-semibold"}>
           {title}
         </h2>
-        {hint && <p className={danger ? "text-[13px] text-white" : "text-[13px] text-ink-soft"}>{hint}</p>}
+        {hint && <p className={danger ? "text-[13px] text-brick" : "text-[13px] text-ink-soft"}>{hint}</p>}
       </div>
       <div className="p-5">{children}</div>
     </section>
@@ -131,7 +131,7 @@ function AreaPanel({ initial }: { initial: string | null }) {
   );
 }
 
-function EmailPanel({ prefs }: { prefs: { requests: boolean; updates: boolean; messages: boolean } }) {
+function EmailPanel({ prefs }: { prefs: { requests: boolean; updates: boolean; messages: boolean; reminders: boolean } }) {
   const save = useMutation(api.users.setNotifications);
   const { run } = useRunner();
   const set = (key: keyof typeof prefs) => (value: boolean) => void run("prefs", () => save({ ...prefs, [key]: value }), value ? "Emails on" : "Emails off");
@@ -141,8 +141,9 @@ function EmailPanel({ prefs }: { prefs: { requests: boolean; updates: boolean; m
         <Toggle checked={prefs.requests} onChange={set("requests")} label="Requests for my tools" description="Someone asks to borrow something of yours, or cancels." />
         <Toggle checked={prefs.updates} onChange={set("updates")} label="Answers to my requests" description="A lender says yes or no, or marks a loan returned." />
         <Toggle checked={prefs.messages} onChange={set("messages")} label="New chat messages" description="At most one nudge per loan every ten minutes." />
-        <p className="border-t-2 border-dashed border-ink/20 pt-4 text-[13px] text-ink-soft">
-          Overdue reminders always go out — they&apos;re how tools find their way home.
+        <Toggle checked={prefs.reminders} onChange={set("reminders")} label="Due-tomorrow heads-up" description="One email at 09:00 the day before a tool you borrowed is due back." />
+        <p className="border-t border-dashed border-line pt-4 text-[13px] text-ink-soft">
+          Overdue reminders always go out, whatever you choose above. They&apos;re how tools find their way home.
         </p>
       </div>
     </Panel>

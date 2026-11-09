@@ -1,7 +1,7 @@
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { NOTIFY_DEFAULTS, type NotifyPrefs, type OutboxEventType } from "./domain";
+import { type EventPref, NOTIFY_DEFAULTS, type OutboxEventType } from "./domain";
 import { firstName } from "./people";
 
 /**
@@ -17,7 +17,7 @@ import { firstName } from "./people";
  */
 
 /** Which preference switch controls each event. Membership events always go out. */
-const PREF_FOR: Record<OutboxEventType, keyof NotifyPrefs | null> = {
+const PREF_FOR: Record<OutboxEventType, EventPref | null> = {
   "loan.requested": "requests",
   "loan.cancelled": "requests",
   "loan.approved": "updates",

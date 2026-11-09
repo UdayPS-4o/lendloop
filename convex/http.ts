@@ -103,12 +103,25 @@ http.route({
 });
 
 http.route({
+  path: "/integrations/n8n/due-soon/claim",
+  method: "POST",
+  handler: signedRoute(
+    AUDIENCES.convexDueSoonClaim,
+    z.strictObject({ runId: executionId }),
+    async (ctx, input) => ({
+      httpStatus: 200,
+      body: await ctx.runMutation(internal.integrations.claimDueSoon, input),
+    }),
+  ),
+});
+
+http.route({
   path: "/integrations/n8n/reminders",
   method: "POST",
   handler: signedRoute(
     AUDIENCES.convexReminders,
     z.strictObject({
-      idempotencyKey: z.string().regex(/^reminder:[a-z0-9]+:\d{4}-\d{2}-\d{2}$/),
+      idempotencyKey: z.string().regex(/^(reminder|duesoon):[a-z0-9]+:\d{4}-\d{2}-\d{2}$/),
       status: z.enum(["sent", "failed"]),
       channel: shortText(40).optional(),
       executionId: executionId.optional(),
@@ -155,7 +168,7 @@ http.route({
     AUDIENCES.convexRuns,
     z.strictObject({
       executionId,
-      workflow: z.enum(["overdue-reminders"]),
+      workflow: z.enum(["overdue-reminders", "due-soon-reminders"]),
       startedAt: z.number().int().positive(),
       finishedAt: z.number().int().positive(),
       claimed: z.number().int().min(0),

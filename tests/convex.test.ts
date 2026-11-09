@@ -309,6 +309,79 @@ describe("inbound endpoints (n8n → Convex)", () => {
   });
 });
 
+describe("due-tomorrow heads-up", () => {
+  async function approvedLoan(env: Awaited<ReturnType<typeof setup>>, startDate: string, endDate: string) {
+    const loanId = await env.bob.mutation(api.loans.request, { toolId: env.drillId, startDate, endDate });
+    await env.alice.mutation(api.loans.approve, { loanId });
+    return loanId;
+  }
+  const post = (t: Awaited<ReturnType<typeof setup>>["t"], path: string, audience: string, payload: unknown) => {
+    const body = JSON.stringify(payload);
+    const headers = { "content-type": "application/json", [SIGNATURE_HEADER]: signRequest({ keyring: parseKeyring(CALLBACK_KEYS), audience, body }) };
+    return t.fetch(path, { method: "POST", headers, body });
+  };
+  const claim = async (t: Awaited<ReturnType<typeof setup>>["t"], runId: string) =>
+    (await post(t, "/integrations/n8n/due-soon/claim", AUDIENCES.convexDueSoonClaim, { runId })).json();
+
+  it("leases loans due tomorrow once, with the minimum fields, and settles idempotently", async () => {
+    const env = await setup();
+    const loanId = await approvedLoan(env, TODAY, addDays(TODAY, 1));
+    const first = await claim(env.t, "run-1");
+    expect(first.items).toHaveLength(1);
+    expect(first.items[0]).toMatchObject({ loanId, attempt: 1, dueDate: addDays(TODAY, 1), borrower: { firstName: "Bob", email: "bob@example.com" } });
+    expect(first.items[0].idempotencyKey).toBe(`duesoon:${loanId}:${TODAY}`);
+    expect(Object.keys(first.items[0]).sort()).toEqual(["attempt", "borrower", "dueDate", "idempotencyKey", "loanId", "loanUrl", "tool"]);
+
+    expect((await claim(env.t, "run-1")).items).toHaveLength(1); // same run retrying its claim
+    expect((await claim(env.t, "run-2")).items).toHaveLength(0); // leased by run-1
+
+    const settle = (status: "sent" | "failed") =>
+      post(env.t, "/integrations/n8n/reminders", AUDIENCES.convexReminders, { idempotencyKey: first.items[0].idempotencyKey, status, channel: "email", executionId: "run-1" });
+    expect(await (await settle("sent")).json()).toMatchObject({ ok: true, replayed: false });
+    expect(await (await settle("sent")).json()).toMatchObject({ ok: true, replayed: true });
+    expect((await settle("failed")).status).toBe(409);
+    expect((await claim(env.t, "run-3")).items).toHaveLength(0); // already sent
+
+    const loan = await env.t.run((ctx) => ctx.db.get(loanId as Id<"loans">));
+    expect(loan?.reminderCount ?? 0).toBe(0); // a heads-up isn't an overdue reminder
+    const [row] = await env.t.run((ctx) => ctx.db.query("reminders").collect());
+    expect(row).toMatchObject({ kind: "due_soon", status: "sent" });
+  });
+
+  it("skips loans that don't end tomorrow, or haven't started", async () => {
+    const env = await setup();
+    await approvedLoan(env, TODAY, addDays(TODAY, 2)); // ends the day after tomorrow
+    expect((await claim(env.t, "run-1")).items).toHaveLength(0);
+    const env2 = await setup();
+    await approvedLoan(env2, addDays(TODAY, 1), addDays(TODAY, 1)); // starts tomorrow
+    expect((await claim(env2.t, "run-1")).items).toHaveLength(0);
+  });
+
+  it("never hands n8n the address of someone who opted out", async () => {
+    const env = await setup();
+    await approvedLoan(env, TODAY, addDays(TODAY, 1));
+    await env.bob.mutation(api.users.setNotifications, { requests: true, updates: true, messages: true, reminders: false });
+    const res = await claim(env.t, "run-1");
+    expect(res.items).toHaveLength(0);
+    expect(JSON.stringify(res)).not.toContain("bob@example.com");
+    expect(await env.t.run((ctx) => ctx.db.query("reminders").collect())).toHaveLength(0); // no lease taken
+    await env.bob.mutation(api.users.setNotifications, { requests: true, updates: true, messages: true, reminders: true });
+    expect((await claim(env.t, "run-2")).items).toHaveLength(1); // opting back in works
+  });
+
+  it("is on by default, and an unsigned or mis-addressed call is refused", async () => {
+    const env = await setup();
+    expect((await env.bob.query(api.users.me, {}))?.notify.reminders).toBe(true);
+    const body = JSON.stringify({ runId: "x" });
+    const wrong = await env.t.fetch("/integrations/n8n/due-soon/claim", {
+      method: "POST",
+      headers: { "content-type": "application/json", [SIGNATURE_HEADER]: signRequest({ keyring: parseKeyring(CALLBACK_KEYS), audience: AUDIENCES.convexOverdueClaim, body }) },
+      body,
+    });
+    expect(wrong.status).toBe(401);
+  });
+});
+
 describe("audit log", () => {
   it("records actions in a verifiable chain and catches tampering", async () => {
     const { t, admin, bob, alice, drillId } = await setup();

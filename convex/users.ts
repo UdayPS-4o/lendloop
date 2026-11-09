@@ -103,7 +103,7 @@ export const me = query({
       statusReason: v.union(v.string(), v.null()),
       area: v.union(v.string(), v.null()),
       memberSince: v.union(v.number(), v.null()),
-      notify: v.object({ requests: v.boolean(), updates: v.boolean(), messages: v.boolean() }),
+      notify: v.object({ requests: v.boolean(), updates: v.boolean(), messages: v.boolean(), reminders: v.boolean() }),
     }),
   ),
   handler: async (ctx) => {
@@ -121,7 +121,7 @@ export const me = query({
       statusReason: u.statusReason ?? null,
       area: u.area ?? null,
       memberSince: u.memberSince ?? null,
-      notify: u.notify ?? { ...NOTIFY_DEFAULTS },
+      notify: { ...NOTIFY_DEFAULTS, ...u.notify },
     };
   },
 });
@@ -198,7 +198,7 @@ export const updateProfile = viewerMutation({
 });
 
 export const setNotifications = viewerMutation({
-  args: { requests: v.boolean(), updates: v.boolean(), messages: v.boolean() },
+  args: { requests: v.boolean(), updates: v.boolean(), messages: v.boolean(), reminders: v.boolean() },
   returns: v.null(),
   handler: async (ctx, prefs) => {
     await ctx.db.patch(ctx.user._id, { notify: prefs });

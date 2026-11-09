@@ -101,8 +101,10 @@ export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
   other: "Something else",
 };
 
-export const NOTIFY_DEFAULTS = { requests: true, updates: true, messages: true } as const;
-export type NotifyPrefs = { requests: boolean; updates: boolean; messages: boolean };
+export const NOTIFY_DEFAULTS = { requests: true, updates: true, messages: true, reminders: true } as const;
+export type NotifyPrefs = { requests: boolean; updates: boolean; messages: boolean; reminders: boolean };
+/** The switches that gate loan/chat emails. `reminders` (the day-before heads-up) is read by the due-soon claim instead. */
+export type EventPref = Exclude<keyof NotifyPrefs, "reminders">;
 
 export const DEFAULT_GUIDELINES = [
   "Lend what you'd be happy to lend a friend: clean, working, with any safety gear it needs.",
