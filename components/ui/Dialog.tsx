@@ -17,12 +17,12 @@ export function Dialog({ open, onClose, title, children, wide }: { open: boolean
       ref={ref}
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
-      className={`m-auto max-h-[calc(100dvh-2rem)] border-[3px] border-ink bg-panel p-0 text-ink shadow-[var(--shadow-hard-lg)] backdrop:bg-ink/55 ${wide ? "w-[min(720px,calc(100vw-1.5rem))]" : "w-[min(560px,calc(100vw-1.5rem))]"}`}
+      className={`m-auto max-h-[calc(100dvh-2rem)] rounded-2xl border border-line bg-panel p-0 text-ink shadow-[var(--shadow-hard-lg)] backdrop:bg-ink/40 ${wide ? "w-[min(720px,calc(100vw-1.5rem))]" : "w-[min(560px,calc(100vw-1.5rem))]"}`}
     >
-      <div className="plank sticky top-0 z-10 flex items-center justify-between px-5 py-3">
-        <h2 className="font-stencil text-2xl font-black uppercase tracking-[0.04em] text-tag">{title}</h2>
-        <button onClick={onClose} className="p-1 text-manila hover:text-tag" aria-label="Close">
-          <X size={20} strokeWidth={2.5} />
+      <div className="plank sticky top-0 z-10 flex items-center justify-between px-5 py-3.5">
+        <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+        <button onClick={onClose} className="grid size-9 place-items-center rounded-lg text-ink-faint hover:bg-manila hover:text-ink" aria-label="Close">
+          <X size={18} strokeWidth={2} />
         </button>
       </div>
       <div className="px-5 py-5">{children}</div>

@@ -31,13 +31,13 @@ export default function ReportsPage() {
         title="Reports"
         lead="Reporters stay anonymous to the person reported. Decide what happened, act if needed, then close the report — every step lands in the audit log."
       >
-        <div className="flex border-[2.5px] border-ink bg-panel" role="group" aria-label="Show">
+        <div className="flex rounded-xl border border-line bg-panel" role="group" aria-label="Show">
           {(["open", "closed"] as const).map((s) => (
             <button
               key={s}
               onClick={() => setStatus(s)}
               aria-pressed={status === s}
-              className={cn("px-3 py-1.5 text-[13px] font-bold uppercase tracking-[0.05em]", status === s ? "bg-ink text-tag" : "text-ink hover:bg-tag")}
+              className={cn("px-3 py-1.5 text-[13px] font-semibold", status === s ? "bg-ink text-white" : "text-ink hover:bg-tag")}
             >
               {s === "open" ? "Open" : "Closed"}
             </button>
@@ -58,7 +58,7 @@ export default function ReportsPage() {
             return (
               <li key={r._id} className="sheet">
                 <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start">
-                  <span className="grid size-10 shrink-0 place-items-center border-2 border-ink bg-red text-white">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-line bg-red text-white">
                     <Flag size={18} strokeWidth={2.5} />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -69,7 +69,7 @@ export default function ReportsPage() {
                       </span>
                       {r.status !== "open" && <Badge tone={r.status === "resolved" ? "green" : "neutral"}>{r.status === "resolved" ? "Handled" : "Dismissed"}</Badge>}
                     </div>
-                    <p className="mt-2 font-display text-2xl font-extrabold uppercase leading-tight">
+                    <p className="mt-2 text-2xl font-semibold leading-tight">
                       {isTool && r.target.toolId && r.target.stillActive ? (
                         <Link href={`/tools/${r.target.toolId}`} className="hover:underline">
                           {r.target.label}
@@ -94,7 +94,7 @@ export default function ReportsPage() {
                       </p>
                     )}
                     {r.note ? (
-                      <blockquote className="mt-3 border-l-4 border-ink/30 pl-3 text-[15px] text-ink">“{r.note}”</blockquote>
+                      <blockquote className="mt-3 border-l border-line pl-3 text-[15px] text-ink">“{r.note}”</blockquote>
                     ) : (
                       <p className="mt-3 text-[13px] text-ink-faint">No details given.</p>
                     )}

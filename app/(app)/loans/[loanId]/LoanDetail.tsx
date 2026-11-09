@@ -20,8 +20,8 @@ const KIND_ICON = { status: CircleDot, automation: Workflow, reminder: BellRing 
 const TONE_DOT = {
   neutral: "bg-panel text-ink",
   ok: "bg-moss text-shop-deep",
-  warn: "bg-tag text-ink",
-  error: "bg-red text-white",
+  warn: "bg-loan text-loan-ink",
+  error: "bg-brick-soft text-brick",
 } as const;
 
 export function LoanDetail({ loanId }: { loanId: Id<"loans"> }) {
@@ -41,7 +41,7 @@ export function LoanDetail({ loanId }: { loanId: Id<"loans"> }) {
 
   return (
     <>
-      <Link href={back.href} className="mb-6 inline-flex items-center gap-1.5 bg-ink px-2 py-1 text-[13px] font-bold uppercase tracking-[0.05em] text-manila hover:text-tag">
+      <Link href={back.href} className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-ink-faint no-underline hover:text-ink">
         <ArrowLeft size={15} strokeWidth={2.5} /> {back.label}
       </Link>
 
@@ -50,26 +50,26 @@ export function LoanDetail({ loanId }: { loanId: Id<"loans"> }) {
         <div className="space-y-6 lg:col-start-1 lg:row-start-1">
           <section className="tag-wrap">
             <div className="tag">
-              <div className="tag-body px-5 pb-6 pt-10 sm:px-7">
+              <div className="tag-body px-5 pb-6 pt-5 sm:px-7">
                 <div className="flex items-start gap-4">
                   <ToolPhoto url={loan.tool.photoUrl} category={loan.tool.category} name={loan.tool.name} className="aspect-square w-20 shrink-0" iconSize={32} />
                   <div className="min-w-0 flex-1">
                     <p className="stamp text-ink-faint">{viewerRole === "lender" ? "You're lending to" : "You're borrowing from"}</p>
-                    <Link href={`/neighbours/${loan.counterpart.id}`} className="text-[15px] font-bold underline decoration-2 underline-offset-4 hover:decoration-tag">
+                    <Link href={`/neighbours/${loan.counterpart.id}`} className="text-[15px] font-semibold underline decoration-2 underline-offset-4 hover:decoration-tag">
                       {loan.counterpart.name}
                     </Link>
-                    <h1 className="mt-2 font-stencil text-[clamp(2rem,4.4vw,2.9rem)] font-black uppercase leading-[0.92]">
+                    <h1 className="mt-2 text-[clamp(2rem,4.4vw,2.9rem)] font-semibold leading-[0.92]">
                       {loan.tool.removed ? loan.tool.name : <Link href={`/tools/${loan.tool._id}`} className="hover:underline">{loan.tool.name}</Link>}
                     </h1>
                   </div>
                 </div>
                 <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <span className="stamp border-2 border-ink bg-panel px-2 py-0.5 text-ink">{formatRange(loan.startDate, loan.endDate)}</span>
+                  <span className="stamp rounded-xl border border-line bg-panel px-2 py-0.5 text-ink">{formatRange(loan.startDate, loan.endDate)}</span>
                   <LoanStatusBadge status={loan.status} overdue={loan.overdue} startDate={loan.startDate} />
                   {loan.tool.removed && <span className="text-xs text-ink-faint">(listing removed)</span>}
                 </div>
                 {loan.message && (
-                  <blockquote className="mt-4 border-l-4 border-ink/30 pl-3 text-[15px] italic text-ink-soft">
+                  <blockquote className="mt-4 border-l border-line pl-3 text-[15px] italic text-ink-soft">
                     “{loan.message}”
                     <span className="mt-1 block text-xs not-italic text-ink-faint">— request note from {viewerRole === "lender" ? first : "you"}</span>
                   </blockquote>
@@ -79,7 +79,7 @@ export function LoanDetail({ loanId }: { loanId: Id<"loans"> }) {
                     <b className="text-ink">Note:</b> {loan.decisionNote}
                   </p>
                 )}
-                <div className="mt-5 space-y-3 border-t-2 border-dashed border-ink/30 pt-4">
+                <div className="mt-5 space-y-3 border-t border-dashed border-line pt-4">
                   <AutomationLine automation={loan.automation} viewerRole={viewerRole} />
                   <LoanActions loan={loan} size="md" />
                 </div>
@@ -122,7 +122,7 @@ function PickupCard({ note, viewerRole, status, lender }: { note: string | null;
         <p className="mt-2 whitespace-pre-line text-[16px] font-medium">{note}</p>
       ) : viewerRole === "lender" ? (
         <p className="mt-2 text-[15px]">
-          You haven&apos;t added any. <Link href="/listings" className="font-bold underline decoration-2 underline-offset-4">Add them under My tools</Link> or agree here in the chat.
+          You haven&apos;t added any. <Link href="/listings" className="font-semibold underline decoration-2 underline-offset-4">Add them under My tools</Link> or agree here in the chat.
         </p>
       ) : (
         <p className="mt-2 text-[15px]">{lender} hasn&apos;t added any — ask in the chat where and when to collect.</p>
@@ -138,20 +138,20 @@ function Timeline({ items }: { items: { at: number; kind: keyof typeof KIND_ICON
   return (
     <section className="sheet p-5">
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-display text-2xl font-extrabold uppercase tracking-[0.03em]">Timeline</h2>
+        <h2 className=" text-2xl font-semibold">Timeline</h2>
         <p className="text-xs font-medium text-ink-faint">Every change, email and reminder on this loan.</p>
       </div>
-      <ol className="relative space-y-4 before:absolute before:bottom-2 before:left-[13px] before:top-2 before:w-0.5 before:bg-ink">
+      <ol className="relative space-y-4 before:absolute before:bottom-2 before:left-[13px] before:top-2 before:w-px before:bg-hole">
         {items.map((item, i) => {
           const Icon = KIND_ICON[item.kind];
           return (
             <li key={`${item.at}-${i}`} className="relative flex gap-3">
-              <span className={cn("relative z-10 grid size-7 shrink-0 place-items-center border-2 border-ink", TONE_DOT[item.tone])}>
+              <span className={cn("relative z-10 grid size-7 shrink-0 place-items-center rounded-xl border border-line", TONE_DOT[item.tone])}>
                 <Icon size={13} strokeWidth={2.5} />
               </span>
               <div className="min-w-0 flex-1 pt-0.5">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                  <p className="text-[15px] font-bold text-ink">{item.title}</p>
+                  <p className="text-[15px] font-semibold text-ink">{item.title}</p>
                   <time className="stamp text-[10px] text-ink-faint" dateTime={new Date(item.at).toISOString()} title={new Date(item.at).toLocaleString()}>
                     {timeAgo(item.at)}
                   </time>
@@ -204,8 +204,8 @@ function Thread({ loanId, canSend, counterpart, status }: { loanId: Id<"loans">;
   return (
     <section className="sheet flex flex-col overflow-hidden">
       <div className="plank flex items-center justify-between gap-3 px-5 py-3">
-        <h2 className="font-stencil text-2xl font-black uppercase text-tag">Chat with {counterpart}</h2>
-        <span className="stamp inline-flex items-center gap-1 text-[10px] text-manila">
+        <h2 className=" text-lg font-semibold">Chat with {counterpart}</h2>
+        <span className="stamp inline-flex items-center gap-1 text-[10px] text-ink-faint">
           <Lock size={11} /> Just you two
         </span>
       </div>
@@ -215,7 +215,7 @@ function Thread({ loanId, canSend, counterpart, status }: { loanId: Id<"loans">;
           <Skeleton className="h-24" />
         ) : count === 0 ? (
           <div className="py-8 text-center">
-            <p className="font-display text-xl font-extrabold uppercase">No messages yet</p>
+            <p className="text-lg font-semibold">No messages yet</p>
             <p className="mx-auto mt-1 max-w-xs text-[14px] text-ink-soft">
               {canSend ? "Sort out pickup, timing or anything else about this loan here." : "Nothing was said on this loan."}
             </p>
@@ -225,7 +225,7 @@ function Thread({ loanId, canSend, counterpart, status }: { loanId: Id<"loans">;
             <div key={m._id} className={cn("flex flex-col", m.mine ? "items-end" : "items-start")}>
               <div
                 className={cn(
-                  "max-w-[85%] whitespace-pre-line break-words border-2 border-ink px-3 py-2 text-[15px] shadow-[var(--shadow-hard-sm)]",
+                  "max-w-[85%] whitespace-pre-line break-words rounded-xl border border-line px-3 py-2 text-[15px] shadow-[var(--shadow-hard-sm)]",
                   m.mine ? "bg-tag" : "bg-panel",
                 )}
               >
@@ -242,7 +242,7 @@ function Thread({ loanId, canSend, counterpart, status }: { loanId: Id<"loans">;
 
       {canSend ? (
         <form
-          className="border-t-[2.5px] border-ink bg-panel p-3"
+          className="border-t border-line bg-panel p-3"
           onSubmit={(e) => {
             e.preventDefault();
             void submit();
@@ -264,7 +264,7 @@ function Thread({ loanId, canSend, counterpart, status }: { loanId: Id<"loans">;
             maxLength={LIMITS.threadMessage.max}
             rows={2}
             placeholder={`Message ${counterpart}…`}
-            className="block w-full resize-none border-2 border-ink bg-white px-3 py-2 text-[15px] text-ink placeholder:text-ink-faint focus:outline-none focus:shadow-[0_0_0_4px_var(--color-tag)]"
+            className="block w-full resize-none rounded-xl border border-line bg-white px-3 py-2 text-[15px] text-ink placeholder:text-ink-faint focus:outline-none focus:shadow-[0_0_0_4px_var(--color-tag)]"
           />
           <div className="mt-2 flex items-center justify-between gap-3">
             <p className="text-xs text-ink-faint">
@@ -276,7 +276,7 @@ function Thread({ loanId, canSend, counterpart, status }: { loanId: Id<"loans">;
           </div>
         </form>
       ) : (
-        <p className="border-t-[2.5px] border-ink bg-panel px-4 py-3 text-[14px] font-medium text-ink-soft">
+        <p className="border-t border-line bg-panel px-4 py-3 text-[14px] font-medium text-ink-soft">
           This loan is {status}, so the chat is closed. It&apos;s deleted six months after the loan ends.
         </p>
       )}

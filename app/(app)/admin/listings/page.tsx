@@ -27,11 +27,11 @@ export default function AdminListingsPage() {
         <ul className="grid gap-4 md:grid-cols-2">
           {listings.map((t) => (
             <li key={t._id} className="sheet flex gap-4 p-4">
-              <span className="grid size-11 shrink-0 place-items-center border-2 border-ink bg-manila-deep">
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-line bg-manila-deep">
                 <CategoryIcon category={t.category} size={20} strokeWidth={2} />
               </span>
               <div className="min-w-0 flex-1">
-                <Link href={`/tools/${t._id}`} className="font-display text-xl font-extrabold uppercase leading-tight hover:underline">
+                <Link href={`/tools/${t._id}`} className=" text-xl font-semibold leading-tight hover:underline">
                   {t.name}
                 </Link>
                 <p className="mt-0.5 line-clamp-2 text-[14px] text-ink-soft">{t.description}</p>

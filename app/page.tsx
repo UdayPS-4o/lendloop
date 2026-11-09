@@ -1,101 +1,138 @@
+import { Check, FileText, Lock, ShieldCheck, UserCheck } from "lucide-react";
 import { PublicShell } from "@/components/layout/PublicShell";
-import { CommunityName, HeroBoard, HouseRules, JoinCta, LiveCounts, PublicCatalogue, Tagline } from "./landing";
+import { CommunityName, HeroHeadline, HeroPreview, HouseRules, JoinCta, LiveCounts, PublicCatalogue } from "./landing";
 
 const STEPS = [
-  ["Hang it up", "List the drill in your garage with a photo and its quirks. Signed-out visitors only ever see its name."],
-  ["Ask for dates", "Pick the days you need it. The lender says yes or no, and you sort out pickup in the loan's private chat."],
-  ["Bring it back", "The lender marks it returned. Running late? You get one friendly nudge a day until it's home."],
+  ["List what you own", "Add a photo, the condition and a line of description. Takes about a minute."],
+  ["Ask for dates", "Pick the days you need. Booked days are blocked, so two people can't ask for the same dates."],
+  ["Owner approves", "You get an email the moment they answer. Pickup details only show up after a yes."],
+  ["Bring it back", "If a return runs late, a friendly reminder goes out once a day. Nobody has to chase anyone."],
+] as const;
+
+const TRUST = [
+  { icon: UserCheck, title: "Neighbours, checked by a person", body: "An organiser reviews each new member before they can borrow or lend." },
+  { icon: Lock, title: "Your address stays private", body: "Only the neighbour you approve sees your pickup details. Emails are never shown." },
+  { icon: ShieldCheck, title: "Trusted Lender badges", body: "Organisers mark lenders with a good track record, so you know who to ask first." },
+  { icon: FileText, title: "A clear record of every loan", body: "Every request, answer and reminder is timestamped on the loan, so you can always see what happened." },
+] as const;
+
+const SEES = [
+  ["Anyone", "Tool names and categories, and how many are out. Nothing about who owns them."],
+  ["Members", "First name and last initial, rough area, listings and condition. Never your email or phone."],
+  ["The two of you", "Pickup details and your loan's chat. Not even admins can read it."],
+  ["Emails", "Say what changed and link back here. They never copy messages, notes or addresses."],
 ] as const;
 
 export default function Home() {
   return (
     <PublicShell>
-      <section className="pegboard border-b-[3px] border-ink">
-        <div className="mx-auto grid w-full max-w-6xl items-center gap-12 px-4 pb-16 pt-10 sm:px-5 lg:grid-cols-[1.05fr_1fr] lg:pb-20 lg:pt-16">
-          <div>
-            <p className="stamp mb-5 inline-block bg-ink px-2 py-1 text-tag">
-              <CommunityName fallback="A neighbourhood tool library" />
-            </p>
-            <h1 className="font-stencil text-[clamp(3.4rem,8.4vw,6.6rem)] font-black uppercase leading-[0.84] tracking-[0.005em] text-ink">
-              Borrow it.
-              <br />
-              Lend it.
-              <br />
-              Bring it{" "}
-              <span className="relative inline-block">
-                <span className="relative z-10">back.</span>
-                <span className="absolute inset-x-[-0.1em] bottom-[0.04em] top-[0.46em] -rotate-2 bg-tag" aria-hidden />
-              </span>
-            </h1>
-            <p className="mt-7 max-w-[30rem] text-lg font-semibold leading-[1.9] text-ink">
-              {/* A flat painted backing per line, so the holes don't fight the text. */}
-              <span className="on-board">
-                <Tagline /> No rental fees, no deposits — just neighbours sharing the stuff that sits in garages.
-              </span>
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-4">
-              <JoinCta />
-              <a href="#board" className="on-board text-[15px] font-bold text-ink underline decoration-2 underline-offset-4 hover:decoration-tag">
-                See what&apos;s on the board
-              </a>
-            </div>
-            <div className="mt-8">
-              <LiveCounts />
-            </div>
+      <section className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center gap-14 px-6 pb-[72px] pt-14 sm:pt-[88px]">
+        <div className="flex min-w-0 flex-[1_1_480px] flex-col gap-6">
+          <span className="inline-flex h-6 items-center gap-1.5 self-start rounded-full bg-manila px-2.5 text-xs font-medium text-ink-faint">
+            <span className="size-1.5 rounded-full bg-accent" />
+            <CommunityName fallback="A neighbourhood tool library" />
+          </span>
+          <h1 className="text-[clamp(2.5rem,6vw,3.75rem)] font-semibold leading-[1.02] tracking-[-0.04em]">
+            <HeroHeadline />
+          </h1>
+          <p className="max-w-[500px] text-[19px] leading-[1.55] text-ink-faint">
+            The ladder in one garage and the pressure washer in another, shared by the whole street. No fees, no deposits. Pick your dates, the owner says yes, and you collect it.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <JoinCta />
+            <a
+              href="#shelf"
+              className="inline-flex h-[50px] items-center justify-center rounded-[10px] border border-[#e4e4e1] bg-white px-[22px] text-base font-medium text-ink no-underline hover:border-[#a1a1aa]"
+            >
+              Browse tools
+            </a>
           </div>
-          <HeroBoard />
+          <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-ink-faint">
+            {["Free, always", "Neighbours only", "Addresses stay private"].map((t) => (
+              <li key={t} className="inline-flex items-center gap-1.5">
+                <Check size={16} strokeWidth={2} className="text-accent" aria-hidden />
+                {t}
+              </li>
+            ))}
+          </ul>
+          <LiveCounts />
+        </div>
+        <div className="min-w-0 flex-[1_1_420px]">
+          <HeroPreview />
         </div>
       </section>
 
-      <section id="board" className="bg-board-deep/60 border-b-[3px] border-ink">
-        <div className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-5">
+      <section id="shelf" className="border-t border-[#efefec]">
+        <div className="mx-auto w-full max-w-[1200px] px-6 py-[72px]">
           <PublicCatalogue />
         </div>
       </section>
 
-      <section className="bg-manila border-b-[3px] border-ink">
-        <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-5">
-          <h2 className="font-stencil text-4xl font-black uppercase tracking-[0.02em] sm:text-5xl">How a loan works</h2>
-          <ol className="mt-10 grid gap-6 md:grid-cols-3">
+      <section id="how" className="border-y border-[#efefec] bg-[#fafaf9]">
+        <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-9 px-6 py-[72px]">
+          <h2 className="text-[32px] font-semibold tracking-[-0.03em]">How it works</h2>
+          <ol className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-5">
             {STEPS.map(([title, body], i) => (
-              <li key={title} className="sheet relative p-6 pt-7">
-                <span className="absolute -top-5 left-5 grid size-11 place-items-center border-[2.5px] border-ink bg-tag font-stencil text-2xl font-black">{i + 1}</span>
-                <p className="mt-2 font-display text-[28px] font-extrabold uppercase leading-none">{title}</p>
-                <p className="mt-3 text-[15px] leading-relaxed text-ink-soft">{body}</p>
+              <li key={title} className="flex flex-col gap-2.5 rounded-[14px] border border-line bg-white p-6">
+                <span className="text-[13px] font-medium text-ink-faint">{String(i + 1).padStart(2, "0")}</span>
+                <h3 className="text-lg font-semibold">{title}</h3>
+                <p className="text-ink-faint">{body}</p>
               </li>
             ))}
           </ol>
         </div>
       </section>
 
-      <section className="bg-ink text-manila">
-        <div className="mx-auto grid w-full max-w-6xl gap-12 px-4 py-16 sm:px-5 lg:grid-cols-2">
+      <section id="trust">
+        <div className="mx-auto flex w-full max-w-[1200px] flex-wrap gap-12 px-6 py-[72px]">
+          <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-3">
+            <h2 className="text-[32px] font-semibold leading-tight tracking-[-0.03em]">Built for people who live next door</h2>
+            <p className="text-[17px] text-ink-faint">We only ask for what&apos;s needed to make a loan happen, and we show only what&apos;s needed to see it through.</p>
+          </div>
+          <ul className="grid min-w-0 flex-[2_1_560px] grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-x-10 gap-y-8">
+            {TRUST.map(({ icon: Icon, title, body }) => (
+              <li key={title} className="flex gap-3.5">
+                <Icon size={22} strokeWidth={1.8} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+                <div>
+                  <div className="font-semibold">{title}</div>
+                  <div className="text-sm text-ink-faint">{body}</div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section className="border-t border-[#efefec] bg-[#fafaf9]">
+        <div className="mx-auto grid w-full max-w-[1200px] gap-12 px-6 py-[72px] lg:grid-cols-2">
           <div>
-            <h2 className="font-stencil text-4xl font-black uppercase tracking-[0.02em] text-tag sm:text-5xl">House rules</h2>
-            <p className="mt-2 text-[15px]">Everyone agrees to these when they join.</p>
-            <div className="sheet mt-6 p-5 text-ink">
+            <h2 className="text-[32px] font-semibold tracking-[-0.03em]">House rules</h2>
+            <p className="mt-2 text-ink-faint">Everyone agrees to these when they join.</p>
+            <div className="sheet mt-6 p-5">
               <HouseRules />
             </div>
           </div>
           <div>
-            <h2 className="font-stencil text-4xl font-black uppercase tracking-[0.02em] text-tag sm:text-5xl">Who sees what</h2>
-            <dl className="mt-6 space-y-5 text-[15px] leading-relaxed">
-              {[
-                ["Anyone", "Tool names and categories, and how many are out. Nothing about who owns them."],
-                ["Members", "First name and last initial, rough area, listings and condition. Never your email or phone."],
-                ["The two of you", "Pickup details and your loan's chat. Not even admins can read it."],
-                ["Emails", "Say what changed and link back here. They never copy messages, notes or addresses."],
-              ].map(([who, what]) => (
-                <div key={who} className="grid grid-cols-[8.5rem_1fr] gap-4 border-t-2 border-dashed border-manila/30 pt-4">
-                  <dt className="stamp pt-1 text-tag">{who}</dt>
-                  <dd>{what}</dd>
+            <h2 className="text-[32px] font-semibold tracking-[-0.03em]">Who sees what</h2>
+            <dl className="mt-6 space-y-5 leading-relaxed">
+              {SEES.map(([who, what]) => (
+                <div key={who} className="grid grid-cols-[8.5rem_1fr] gap-4 border-t border-line pt-4">
+                  <dt className="font-medium">{who}</dt>
+                  <dd className="text-ink-faint">{what}</dd>
                 </div>
               ))}
             </dl>
-            <div className="mt-8">
-              <JoinCta tone="primary" />
-            </div>
           </div>
+        </div>
+      </section>
+
+      <section className="mx-auto w-full max-w-[1200px] px-6 py-[72px]">
+        <div className="flex flex-wrap items-center justify-between gap-6 rounded-3xl bg-ink px-10 py-14 text-white">
+          <div className="flex max-w-[560px] flex-col gap-2">
+            <h2 className="text-[32px] font-semibold leading-tight tracking-[-0.03em]">That drill you used once is still in the garage.</h2>
+            <p className="text-[17px] text-[#c9cacd]">Lend it to someone a few doors down.</p>
+          </div>
+          <JoinCta tone="light" />
         </div>
       </section>
     </PublicShell>

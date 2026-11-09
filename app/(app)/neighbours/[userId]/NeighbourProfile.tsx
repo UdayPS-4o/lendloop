@@ -30,16 +30,16 @@ export function NeighbourProfile({ userId }: { userId: Id<"users"> }) {
 
   return (
     <>
-      <Link href="/board" className="mb-6 inline-flex items-center gap-1.5 bg-ink px-2 py-1 text-[13px] font-bold uppercase tracking-[0.05em] text-manila hover:text-tag">
+      <Link href="/board" className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-ink-faint no-underline hover:text-ink">
         <ArrowLeft size={15} strokeWidth={2.5} /> The board
       </Link>
 
       <section className="sheet overflow-hidden">
         <div className="plank flex flex-wrap items-end justify-between gap-4 px-5 py-5 sm:px-7">
           <div className="min-w-0">
-            <p className="stamp text-manila">{p.isMe ? "How neighbours see you" : "Neighbour"}</p>
-            <h1 className="mt-1 font-stencil text-[clamp(2.6rem,6vw,4rem)] font-black uppercase leading-[0.9] text-tag">{p.name}</h1>
-            <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-manila">
+            <p className="stamp text-ink-faint">{p.isMe ? "How neighbours see you" : "Neighbour"}</p>
+            <h1 className="mt-1 text-[clamp(2rem,5vw,2.5rem)] font-semibold leading-tight tracking-tight text-ink">{p.name}</h1>
+            <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-ink-faint">
               {p.area && (
                 <span className="inline-flex items-center gap-1">
                   <MapPin size={15} /> {p.area}
@@ -57,7 +57,7 @@ export function NeighbourProfile({ userId }: { userId: Id<"users"> }) {
             {p.isAdmin && <Badge tone="yellow">Admin</Badge>}
           </div>
         </div>
-        <dl className="grid grid-cols-3 divide-x-[2.5px] divide-ink">
+        <dl className="grid grid-cols-3 divide-x divide-line">
           <Stat label="Times lent" value={String(p.stats.lent)} />
           <Stat label="Times borrowed" value={String(p.stats.borrowed)} />
           <Stat label="Back on time" value={p.stats.onTime === null ? "—" : `${p.stats.onTime}%`} hint={p.stats.onTime === null ? "No returns yet" : undefined} />
@@ -66,14 +66,14 @@ export function NeighbourProfile({ userId }: { userId: Id<"users"> }) {
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-[13px] font-semibold text-ink">
-          <span className="on-board">Counts include finished loans only. &ldquo;On time&rdquo; means back by the day after it was due.</span>
+          <span className="">Counts include finished loans only. &ldquo;On time&rdquo; means back by the day after it was due.</span>
         </p>
         {p.isMe ? (
           <Link href="/settings" className={buttonClass("secondary", "sm")}>
             Edit your area
           </Link>
         ) : (
-          <button onClick={() => setReporting(true)} className="inline-flex items-center gap-1 bg-ink px-2 py-1 text-[13px] font-semibold text-manila hover:text-tag">
+          <button onClick={() => setReporting(true)} className="inline-flex items-center gap-1 text-sm font-medium text-ink-faint hover:text-ink">
             <Flag size={13} /> Report {first}
           </button>
         )}
@@ -90,7 +90,7 @@ export function NeighbourProfile({ userId }: { userId: Id<"users"> }) {
                 <Link href={`/tools/${t._id}`} className="sheet press flex items-center gap-3 p-3">
                   <ToolPhoto url={t.photoUrl} category={t.category} name={t.name} className="aspect-square w-16 shrink-0" iconSize={26} />
                   <span className="min-w-0">
-                    <span className="block truncate font-display text-xl font-extrabold uppercase leading-tight">{t.name}</span>
+                    <span className="block truncate text-xl font-semibold leading-tight">{t.name}</span>
                     <span className="mt-1 flex flex-wrap items-center gap-1.5">
                       <span className="stamp text-[10px] text-ink-faint">{CATEGORY_LABELS[t.category]}</span>
                       {t.available ? <Badge tone="green">In</Badge> : <Badge tone="yellow">Out</Badge>}
@@ -112,7 +112,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   return (
     <div className="px-4 py-4 text-center sm:px-6">
       <dt className="stamp text-[10px] text-ink-faint sm:text-[11px]">{label}</dt>
-      <dd className="mt-1 font-stencil text-4xl font-black leading-none sm:text-5xl">{value}</dd>
+      <dd className="mt-1 text-4xl font-semibold leading-none sm:text-5xl">{value}</dd>
       {hint && <dd className="mt-1 text-[11px] text-ink-faint">{hint}</dd>}
     </div>
   );

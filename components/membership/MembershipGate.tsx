@@ -32,8 +32,8 @@ export function Guidelines({ text, className }: { text: string; className?: stri
   return (
     <ol className={className}>
       {rules.map((rule, i) => (
-        <li key={i} className="flex gap-3 border-t-2 border-dashed border-ink/25 py-3 first:border-t-0 first:pt-0">
-          <span className="grid size-7 shrink-0 place-items-center bg-ink font-mono text-xs font-bold text-tag">{i + 1}</span>
+        <li key={i} className="flex gap-3 border-t border-dashed border-line py-3 first:border-t-0 first:pt-0">
+          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-ink font-mono text-xs font-semibold text-white">{i + 1}</span>
           <span className="pt-0.5 text-[15px] leading-relaxed text-ink">{rule}</span>
         </li>
       ))}
@@ -74,12 +74,12 @@ function JoinScreen({ me, community }: { me: Me; community: Community }) {
   return (
     <div className="mx-auto grid max-w-5xl items-start gap-8 lg:grid-cols-[1fr_1.1fr]">
       <section>
-        <p className="stamp mb-3 inline-flex items-center gap-1.5 bg-ink px-2 py-0.5 text-tag">
+        <p className="stamp mb-3 inline-flex items-center gap-1.5 text-ink-faint">
           <DoorOpen size={13} /> Welcome, {me.name.split(" ")[0]}
         </p>
-        <h1 className="font-stencil text-[clamp(2.6rem,6vw,4.5rem)] font-black uppercase leading-[0.9] text-ink">Join {name}</h1>
+        <h1 className=" text-[clamp(2.6rem,6vw,4.5rem)] font-semibold leading-[0.9] text-ink">Join {name}</h1>
         <p className="mt-4 max-w-md text-[17px] font-medium leading-[1.75] text-ink">
-          <span className="on-board">{community?.tagline ?? "Borrow what you need. Lend what you don't."}</span>
+          <span className="">{community?.tagline ?? "Borrow what you need. Lend what you don't."}</span>
         </p>
         <div className="sheet mt-7 p-5">
           <p className="stamp mb-3 text-ink-faint">House rules</p>
@@ -89,16 +89,16 @@ function JoinScreen({ me, community }: { me: Me; community: Community }) {
 
       <form onSubmit={submit} className="sheet space-y-5 p-5 sm:p-7" noValidate>
         {code && !badCode ? (
-          <p className="flex items-center gap-2 border-2 border-ink bg-tag px-3 py-2 text-sm font-bold">
+          <p className="flex items-center gap-2 rounded-xl border border-line bg-tag px-3 py-2 text-sm font-semibold">
             <Ticket size={16} /> You were invited — you&apos;re in as soon as you join.
           </p>
         ) : community?.joinPolicy === "approval" ? (
-          <p className="flex items-start gap-2 border-2 border-ink bg-manila px-3 py-2 text-sm font-medium">
+          <p className="flex items-start gap-2 rounded-xl border border-line bg-manila px-3 py-2 text-sm font-medium">
             <Clock3 size={16} className="mt-0.5 shrink-0" />
             An admin lets new members in, usually within a day. You&apos;ll get an email when you&apos;re approved.
           </p>
         ) : null}
-        {badCode && <p className="border-2 border-ink bg-brick-soft px-3 py-2 text-sm font-semibold text-brick">That invite link has expired, so this will go to an admin instead.</p>}
+        {badCode && <p className="rounded-xl border border-line bg-brick-soft px-3 py-2 text-sm font-semibold text-brick">That invite link has expired, so this will go to an admin instead.</p>}
 
         <Field label="Your area" htmlFor="join-area" hint="Roughly where you are, so neighbours know how far a pickup is. Never your address.">
           <Input id="join-area" value={area} onChange={(e) => setArea(e.target.value)} maxLength={LIMITS.area.max} placeholder="Elm St, north end" autoComplete="off" />
@@ -108,7 +108,7 @@ function JoinScreen({ me, community }: { me: Me; community: Community }) {
             <Textarea id="join-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={LIMITS.joinNote.max} placeholder="We moved into no. 14 last month — Tom next door told us about it." className="min-h-20" />
           </Field>
         )}
-        <label className="flex cursor-pointer items-start gap-3 border-2 border-ink bg-panel p-3">
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-panel p-3">
           <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-[var(--color-ink)]" />
           <span className="text-[15px] font-semibold">I&apos;ve read the house rules and I&apos;ll stick to them.</span>
         </label>
@@ -128,17 +128,17 @@ function PendingScreen({ community }: { community: Community }) {
   return (
     <div className="mx-auto max-w-xl">
       <div className="sheet p-6 sm:p-8">
-        <p className="stamp inline-flex items-center gap-1.5 bg-tag px-2 py-0.5 text-ink">
+        <p className="stamp inline-flex items-center gap-1.5 rounded-full bg-tag px-2.5 py-0.5 text-shop-deep">
           <Clock3 size={13} /> Waiting at the door
         </p>
-        <h1 className="mt-4 font-stencil text-5xl font-black uppercase leading-[0.9]">You&apos;re on the list</h1>
+        <h1 className="mt-4 text-5xl font-semibold leading-[0.9]">You&apos;re on the list</h1>
         <p className="mt-4 text-[16px] leading-relaxed">
           An admin of <b>{community?.name ?? "the community"}</b> will let you in soon. We&apos;ll email you the moment you&apos;re approved — then
           you can borrow and lend straight away.
         </p>
-        <div className="mt-6 flex flex-wrap gap-3 border-t-2 border-dashed border-ink/30 pt-5 text-sm">
-          <Link href="/guidelines" className="font-bold underline underline-offset-4">Read the house rules</Link>
-          <Link href="/settings" className="font-bold underline underline-offset-4">Your account &amp; data</Link>
+        <div className="mt-6 flex flex-wrap gap-3 border-t border-dashed border-line pt-5 text-sm">
+          <Link href="/guidelines" className="font-semibold underline underline-offset-4">Read the house rules</Link>
+          <Link href="/settings" className="font-semibold underline underline-offset-4">Your account &amp; data</Link>
         </div>
       </div>
     </div>
@@ -150,9 +150,9 @@ function ClosedDoor({ me, community }: { me: Me; community: Community }) {
   return (
     <div className="mx-auto max-w-xl">
       <div className="sheet overflow-hidden">
-        <div className="hazard h-3 border-b-2 border-ink" aria-hidden />
+        <div className="hazard h-3 border-b border-line" aria-hidden />
         <div className="p-6 sm:p-8">
-          <h1 className="font-stencil text-5xl font-black uppercase leading-[0.9]">
+          <h1 className=" text-5xl font-semibold leading-[0.9]">
             {suspended ? "Membership paused" : "Request not approved"}
           </h1>
           <p className="mt-4 text-[16px] leading-relaxed">
@@ -161,15 +161,15 @@ function ClosedDoor({ me, community }: { me: Me; community: Community }) {
               : `An admin of ${community?.name ?? "the community"} didn't approve your request to join.`}
           </p>
           {me.statusReason && (
-            <blockquote className="mt-4 border-l-4 border-ink bg-manila px-4 py-3 text-[15px] font-medium">“{me.statusReason}”</blockquote>
+            <blockquote className="mt-4 border-l border-line bg-manila px-4 py-3 text-[15px] font-medium">“{me.statusReason}”</blockquote>
           )}
-          <div className="mt-6 flex flex-wrap items-center gap-4 border-t-2 border-dashed border-ink/30 pt-5 text-sm">
+          <div className="mt-6 flex flex-wrap items-center gap-4 border-t border-dashed border-line pt-5 text-sm">
             {community?.contactEmail && (
-              <a href={`mailto:${community.contactEmail}`} className="inline-flex items-center gap-1.5 font-bold underline underline-offset-4">
+              <a href={`mailto:${community.contactEmail}`} className="inline-flex items-center gap-1.5 font-semibold underline underline-offset-4">
                 <Mail size={15} /> Contact the admins
               </a>
             )}
-            <Link href="/settings" className="font-bold underline underline-offset-4">Download or delete your data</Link>
+            <Link href="/settings" className="font-semibold underline underline-offset-4">Download or delete your data</Link>
           </div>
           {me.memberSince && <p className="mt-4 text-xs text-ink-faint">Member since {timeAgo(me.memberSince)}.</p>}
         </div>

@@ -129,8 +129,6 @@ export const seed = internalMutation({
     if (!(await ctx.db.query("community").first())) {
       await ctx.db.insert("community", {
         ...COMMUNITY_DEFAULTS,
-        name: "Elm Street Tool Library",
-        tagline: "Forty-odd households, one shared shed. Borrow it before you buy it.",
         inviteCode: newInviteCode(),
         updatedAt: Date.now(),
       });

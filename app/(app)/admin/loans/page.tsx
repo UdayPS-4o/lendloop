@@ -33,8 +33,8 @@ export default function AdminLoansPage() {
             onClick={() => setStatus(s)}
             aria-pressed={status === s}
             className={cn(
-              "border-2 border-ink px-2.5 py-1 text-[12.5px] font-bold uppercase tracking-[0.04em]",
-              status === s ? "bg-ink text-tag" : "bg-manila text-ink hover:bg-panel",
+              "rounded-xl border border-line px-2.5 py-1 text-[12.5px] font-semibold",
+              status === s ? "bg-ink text-white" : "bg-manila text-ink hover:bg-panel",
             )}
           >
             {s ? LABEL[s] : "All"}
@@ -48,7 +48,7 @@ export default function AdminLoansPage() {
       ) : (
         <div className="sheet overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-[13px]">
-            <thead className="stamp border-b-[2.5px] border-ink bg-manila text-[10.5px] text-ink">
+            <thead className="stamp border-b border-line bg-manila text-[10.5px] text-ink">
               <tr>
                 <th className="px-5 py-2.5 font-medium">Tool</th>
                 <th className="px-2 py-2.5 font-medium">Lender → borrower</th>
@@ -71,7 +71,7 @@ export default function AdminLoansPage() {
                   </td>
                   <td className="px-2 py-2.5">
                     {l.reminderCount > 0 ? (
-                      <span className="inline-flex items-center gap-1 font-bold text-ink">
+                      <span className="inline-flex items-center gap-1 font-semibold text-ink">
                         <BellRing size={12} /> {l.reminderCount}
                       </span>
                     ) : (
@@ -93,7 +93,7 @@ export default function AdminLoansPage() {
         </div>
       )}
       <p className="mt-6 text-[13px] font-medium leading-[1.75] text-ink">
-        <span className="on-board">
+        <span className="">
         Admins can see every loan but can&apos;t approve, decline or return on someone&apos;s behalf — those stay with the lender.{" "}
         <Link href="/admin/audit" className="underline">Every admin action is in the audit log.</Link>
         </span>

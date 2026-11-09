@@ -4,7 +4,6 @@ import { useQuery } from "convex/react";
 import { Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useDeferredValue, useState } from "react";
-import { CategoryIcon } from "@/components/tools/CategoryIcon";
 import { ToolCard } from "@/components/tools/ToolCard";
 import { buttonClass } from "@/components/ui/Button";
 import { EmptyState, PageHeader, Skeleton } from "@/components/ui/States";
@@ -23,64 +22,62 @@ export default function BoardPage() {
 
   return (
     <>
-      <PageHeader eyebrow={tools ? `${tools.length - out} in · ${out} out` : "The board"} title="What's on the board">
-        <Link href="/listings?new=1" className={buttonClass("primary", "lg")}>
-          <Plus size={18} strokeWidth={3} /> Lend a tool
+      <PageHeader title="Browse" eyebrow={tools ? `${tools.length} tools · ${tools.length - out} available today` : undefined} className="mb-6">
+        <Link href="/listings?new=1" className={cn(buttonClass("primary", "sm"), "no-underline")}>
+          <Plus size={16} strokeWidth={2} /> List a tool
         </Link>
       </PageHeader>
 
-      <div className="mb-10 border-[2.5px] border-ink bg-ink shadow-[var(--shadow-hard)]">
-        <div className="flex flex-wrap items-center gap-3 p-3">
-          <div className="relative min-w-0 flex-1 basis-64">
-            <Search size={18} strokeWidth={2.5} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink" />
-            <input
-              type="search"
-              placeholder="Drill, ladder, tent…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="h-11 w-full border-2 border-ink bg-panel pl-10 pr-3 text-[15px] font-medium text-ink placeholder:text-ink-faint focus:outline-none focus:shadow-[0_0_0_4px_var(--color-tag)]"
-              aria-label="Search tools"
-              maxLength={60}
-            />
-          </div>
-          <label className="inline-flex cursor-pointer select-none items-center gap-2 text-[13px] font-bold uppercase tracking-[0.05em] text-manila">
-            <input type="checkbox" checked={onlyAvailable} onChange={(e) => setOnlyAvailable(e.target.checked)} className="size-5 accent-[var(--color-tag)]" />
-            Available now
-          </label>
-        </div>
-        <div className="flex gap-1.5 overflow-x-auto border-t-2 border-ink bg-board-deep px-3 py-2.5" role="group" aria-label="Filter by category">
-          <Drawer active={!category} onClick={() => setCategory(undefined)}>
-            All
-          </Drawer>
-          {CATEGORIES.map((c) => (
-            <Drawer key={c} active={category === c} onClick={() => setCategory(category === c ? undefined : c)}>
-              <CategoryIcon category={c} size={15} strokeWidth={2.25} />
-              {CATEGORY_LABELS[c]}
-            </Drawer>
-          ))}
-        </div>
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+        <label className="relative block min-w-0 flex-[1_1_360px]">
+          <span className="sr-only">Search tools</span>
+          <Search size={18} strokeWidth={2} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-faint" />
+          <input
+            type="search"
+            placeholder="Search for a drill, ladder, tent…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="h-11 w-full rounded-[10px] border border-[#e4e4e1] bg-white pl-[42px] pr-3 text-[15px] placeholder:text-ink-faint/70 focus:border-accent focus:outline-2 focus:outline-offset-1 focus:outline-accent"
+            maxLength={60}
+          />
+        </label>
+        <label className="inline-flex h-11 cursor-pointer select-none items-center gap-2.5 rounded-[10px] border border-[#e4e4e1] px-3.5 text-sm font-medium">
+          <input type="checkbox" checked={onlyAvailable} onChange={(e) => setOnlyAvailable(e.target.checked)} className="size-4 accent-[var(--color-accent)]" />
+          Available now
+        </label>
+      </div>
+
+      <div className="mb-8 flex flex-wrap gap-2" role="group" aria-label="Filter by category">
+        <Chip active={!category} onClick={() => setCategory(undefined)}>
+          All
+        </Chip>
+        {CATEGORIES.map((c) => (
+          <Chip key={c} active={category === c} onClick={() => setCategory(category === c ? undefined : c)}>
+            {CATEGORY_LABELS[c]}
+          </Chip>
+        ))}
       </div>
 
       {visible === undefined ? (
-        <div className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} className="h-[380px]" />
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-x-5 gap-y-8">
+          {Array.from({ length: 8 }, (_, i) => (
+            <Skeleton key={i} className="aspect-[4/3]" />
           ))}
         </div>
       ) : visible.length === 0 ? (
         <EmptyState
-          title={term || category || onlyAvailable ? "Nothing matches that" : "The board is empty"}
-          body={term || category || onlyAvailable ? "Try another drawer or search — or be the one who lends it." : "Be the first on your street to hang something up."}
+          title={term || category || onlyAvailable ? "Nothing matches that yet" : "No tools yet"}
+          body={term || category || onlyAvailable ? "Try another category, or list one yourself so the next person finds it." : "Be the first on your street to list something."}
           action={
-            <Link href="/listings?new=1" className={buttonClass("primary")}>
-              Lend a tool
+            <Link href="/listings?new=1" className={cn(buttonClass("secondary"), "no-underline")}>
+              List a tool
             </Link>
           }
         />
       ) : (
-        <div className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-          {visible.map((tool, i) => (
-            <ToolCard key={tool._id} tool={tool} index={i} />
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-x-5 gap-y-8">
+          {visible.map((tool) => (
+            <ToolCard key={tool._id} tool={tool} />
           ))}
         </div>
       )}
@@ -88,15 +85,15 @@ export default function BoardPage() {
   );
 }
 
-/** Category filter as parts-drawer labels. */
-function Drawer({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+/** Category filter chip. */
+function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "inline-flex shrink-0 items-center gap-1.5 border-2 border-ink px-2.5 py-1 text-[12.5px] font-bold uppercase tracking-[0.04em] transition-colors",
-        active ? "bg-tag text-ink shadow-[inset_0_-3px_0_0_var(--color-ink)]" : "bg-manila text-ink hover:bg-panel",
+        "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm font-medium transition-colors",
+        active ? "border-ink bg-ink text-white" : "border-[#e4e4e1] bg-white text-ink-soft hover:border-[#a1a1aa]",
       )}
     >
       {children}

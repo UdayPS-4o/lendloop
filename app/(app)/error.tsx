@@ -16,12 +16,12 @@ export default function AppError({ error, retry }: { error: unknown; retry: () =
 
   return (
     <div className="mx-auto flex max-w-lg flex-col items-center py-12 text-center">
-      <div className={notFound ? "tag-shadow grid h-36 w-44 place-items-center" : "hazard h-4 w-56 border-2 border-ink"} aria-hidden>
-        {notFound && <span className="font-stencil text-5xl font-black">?</span>}
+      <div className={notFound ? "tag-shadow grid h-36 w-44 place-items-center" : "hazard h-4 w-56 rounded-xl border border-line"} aria-hidden>
+        {notFound && <span className=" text-5xl font-semibold">?</span>}
       </div>
-      <h1 className="mt-8 font-stencil text-5xl font-black uppercase leading-none">{notFound ? "Nothing hangs here" : "That didn't load"}</h1>
+      <h1 className="mt-8 text-5xl font-semibold leading-none">{notFound ? "Nothing hangs here" : "That didn't load"}</h1>
       <p className="mt-4 text-[15px] font-semibold">
-        <span className="on-board">
+        <span className="">
           {notFound
             ? "This page doesn't exist, was taken down, or isn't one you can see."
             : code

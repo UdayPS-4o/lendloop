@@ -70,7 +70,7 @@ function Listings() {
               <ToolPhoto url={tool.photoUrl} category={tool.category} name={tool.name} className="aspect-[4/3] w-full shrink-0 sm:w-40" iconSize={36} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Link href={`/tools/${tool._id}`} className="font-display text-[24px] font-extrabold uppercase leading-none hover:underline">
+                  <Link href={`/tools/${tool._id}`} className=" text-[24px] font-semibold leading-none hover:underline">
                     {tool.name}
                   </Link>
                   <Badge>{CATEGORY_LABELS[tool.category]}</Badge>
@@ -79,7 +79,7 @@ function Listings() {
                 <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5">
                   <AvailabilityLine availability={tool.availability} isMine />
                   {tool.pendingRequests > 0 && (
-                    <Link href="/incoming" className="inline-flex items-center gap-1 border-2 border-ink bg-tag px-1.5 py-px text-[12px] font-bold">
+                    <Link href="/incoming" className="inline-flex items-center gap-1 rounded-full border border-line bg-tag px-2 py-0.5 text-[12px] font-semibold">
                       <Inbox size={13} /> {tool.pendingRequests} {tool.pendingRequests === 1 ? "request" : "requests"} waiting
                     </Link>
                   )}
@@ -181,7 +181,7 @@ function ToolForm({ existing, onDone }: { existing?: Listing; onDone: () => void
   return (
     <form onSubmit={submit} className="grid gap-6 md:grid-cols-[220px_1fr]" noValidate>
       <div className="space-y-2">
-        <span className="block text-[13px] font-bold uppercase tracking-[0.04em]">Photo</span>
+        <span className="block text-[13px] font-semibold">Photo</span>
         <ToolPhoto url={previewUrl} category={category} name={name || "Your tool"} className="aspect-[4/3] w-full" iconSize={40} />
         <input ref={fileRef} type="file" accept="image/*" className="sr-only" id="tool-photo" onChange={(e) => pickPhoto(e.target.files?.[0])} />
         <div className="flex flex-wrap gap-2">
@@ -236,7 +236,7 @@ function ToolForm({ existing, onDone }: { existing?: Listing; onDone: () => void
         >
           <Textarea id="tool-pickup" value={pickupNote} onChange={(e) => setPickupNote(e.target.value)} maxLength={LIMITS.pickupNote.max} placeholder="Blue door at no. 22 — weekday evenings after 6." className="min-h-16" />
         </Field>
-        <p className="border-l-4 border-ink bg-manila px-3 py-2 text-xs">
+        <p className="border-l border-line bg-manila px-3 py-2 text-xs">
           Signed-out visitors only ever see the name and category. Members see your first name, last initial and area — never your email.
         </p>
         <div className="flex justify-end gap-2 pt-1">

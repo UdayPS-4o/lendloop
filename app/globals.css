@@ -1,51 +1,58 @@
 @import "tailwindcss";
 
 /*
- * LendLoop — "shop floor".
+ * LendLoop — calm and minimal.
  *
- * Built from the materials of a real tool library: perforated hardboard on
- * the wall, manila tags on string, a black stencilled sign over the door, and
- * the ISO safety colours painted on every workshop floor (yellow = act /
- * caution, red = stop / overdue, green = safe / available).
+ * White surfaces, zinc text, hairline borders, one teal accent. Colour is
+ * kept for meaning: teal = available / done, amber = out on loan, red =
+ * overdue or can't be undone. Primary actions are near-black.
  *
- * Rules: chunky ink borders, hard offset shadows (no blur), no rounded
- * "app" corners. Stencil type is for the sign and page titles only.
+ * Token names are kept from the first version of the UI, so a component that
+ * says `bg-panel` or `text-ink-faint` picks up the new palette. Only the
+ * values changed.
  */
 @theme {
-  /* Materials */
-  --color-board: #c49a63; /* hardboard */
-  --color-board-deep: #a87c47;
-  --color-hole: #7d5a31; /* punched holes, painted outlines */
-  --color-manila: #f2e3bf;
-  --color-manila-deep: #e4cf9c;
-  --color-panel: #fffaf0; /* paper */
-  --color-line: #d9c8a0; /* hairlines inside paper */
+  /* Surfaces */
+  --color-board: #ffffff; /* page */
+  --color-board-deep: #fafaf9; /* alternate band */
+  --color-hole: #d4d4d0; /* strong hairline */
+  --color-manila: #f4f4f2; /* quiet fill: chips, table heads, photo plates */
+  --color-manila-deep: #ebebe8;
+  --color-panel: #ffffff; /* cards */
+  --color-line: #e7e7e4; /* hairlines */
 
   /* Ink */
-  --color-ink: #141414;
-  --color-ink-soft: #3b342c;
-  --color-ink-faint: #5e5348;
+  --color-ink: #18181b;
+  --color-ink-soft: #3f3f46;
+  --color-ink-faint: #61646b; /* 5.9:1 on white */
 
-  /* Safety colours */
-  --color-tag: #ffd21f; /* safety yellow */
-  --color-tag-soft: #fff0a3;
-  --color-brick: #c0221b; /* toolbox red, as text */
-  --color-red: #d7261e; /* toolbox red, as paint */
-  --color-brick-soft: #fbd9d3;
-  --color-shop: #0b6b3a; /* safe-condition green */
-  --color-shop-deep: #084d2a;
-  --color-moss: #d6ead2;
+  /* Accent: teal, for "available / done / yours" */
+  --color-accent: #0f766e;
+  --color-accent-deep: #115e59;
+  --color-tag: #e6f4f1; /* soft teal fill */
+  --color-tag-soft: #f0f9f7;
+  --color-shop: #0f766e;
+  --color-shop-deep: #0f5f58;
+  --color-moss: #e6f4f1;
 
-  --font-display: var(--font-big-shoulders), ui-sans-serif, system-ui, sans-serif;
-  --font-stencil: var(--font-big-shoulders-stencil), var(--font-big-shoulders), sans-serif;
-  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  /* Status */
+  --color-loan: #fef3e2; /* out on loan */
+  --color-loan-ink: #92400e;
+  --color-info: #eaf0ff; /* requested */
+  --color-info-ink: #1e40af;
+  --color-brick: #a61b1b; /* red, as text */
+  --color-brick-soft: #fdecec;
+  --color-red: #c9261c; /* red, as a fill behind white text */
 
-  --shadow-hard: 4px 4px 0 0 var(--color-ink);
-  --shadow-hard-sm: 2px 2px 0 0 var(--color-ink);
-  --shadow-hard-lg: 8px 8px 0 0 var(--color-ink);
+  --font-display: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-stencil: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
-  --ease-swing: cubic-bezier(0.3, 1.6, 0.5, 1);
+  /* Soft, not hard: the old names stay so existing components keep working. */
+  --shadow-hard-sm: 0 1px 2px rgb(0 0 0 / 0.04);
+  --shadow-hard: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.05);
+  --shadow-hard-lg: 0 1px 2px rgb(0 0 0 / 0.05), 0 16px 48px rgb(0 0 0 / 0.12);
 }
 
 @layer base {
@@ -55,217 +62,133 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
+  body {
+    font-size: 15px;
+    line-height: 1.5;
+  }
   ::selection {
     background: var(--color-tag);
     color: var(--color-ink);
   }
   :focus-visible {
-    outline: 3px solid var(--color-ink);
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
-    box-shadow: 0 0 0 6px var(--color-tag);
+  }
+  a {
+    text-underline-offset: 3px;
   }
 }
 
 /* Layered so utilities can still override them case by case. */
 @layer components {
-  /* Perforated hardboard: the wall everything hangs on. */
-  .pegboard {
-    background-color: var(--color-board);
-    background-image:
-      radial-gradient(circle at 50% 50%, var(--color-hole) 2.6px, transparent 3.1px),
-      radial-gradient(circle at 50% 50%, rgb(255 255 255 / 0.16) 3.6px, transparent 4px);
-    background-size: 28px 28px, 28px 28px;
-    background-position: 14px 14px, 13px 12.5px;
+  /* A card: white, hairline border, soft corners. */
+  .sheet {
+    background: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: 14px;
+    overflow: hidden;
   }
 
-  /* The sign over the door: black plank, yellow rule. */
+  /* The header strip of a card or dialog. */
   .plank {
-    background: var(--color-ink);
-    color: var(--color-manila);
-    border-bottom: 5px solid var(--color-tag);
+    background: var(--color-panel);
+    color: var(--color-ink);
+    border-bottom: 1px solid var(--color-line);
   }
 
-  /* Hazard tape, for the few things that really need attention. */
-  .hazard {
-    background-image: repeating-linear-gradient(-45deg, var(--color-tag) 0 12px, var(--color-ink) 12px 24px);
+  /* Small meta text: dates, counts, labels. Quiet, never shouting. */
+  .stamp {
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.25rem;
   }
 
-  /*
-   * A manila tag: chamfered top corners, a punched hole with a reinforcement
-   * ring. Borders don't survive clip-path, so the ink edge is the outer layer
-   * and the manila is inset by the border width.
-   */
-  .tag {
-    --tag-edge: var(--color-ink);
-    --tag-fill: var(--color-manila);
-    --tag-cut: 18px;
-    position: relative;
-    padding: 2.5px;
-    background: var(--tag-edge);
-    clip-path: polygon(var(--tag-cut) 0, calc(100% - var(--tag-cut)) 0, 100% var(--tag-cut), 100% 100%, 0 100%, 0 var(--tag-cut));
-  }
-  .tag > .tag-body {
-    position: relative;
-    height: 100%;
-    background: var(--tag-fill);
-    clip-path: polygon(
-      calc(var(--tag-cut) - 1px) 0,
-      calc(100% - var(--tag-cut) + 1px) 0,
-      100% calc(var(--tag-cut) - 1px),
-      100% 100%,
-      0 100%,
-      0 calc(var(--tag-cut) - 1px)
-    );
-  }
-  .tag > .tag-body::before {
-    content: "";
-    position: absolute;
-    top: 9px;
-    left: 50%;
-    width: 14px;
-    height: 14px;
-    margin-left: -7px;
-    border-radius: 999px;
-    background: var(--color-board);
-    box-shadow:
-      inset 0 0 0 2px var(--color-ink),
-      0 0 0 3px var(--color-manila-deep);
-  }
-  /* Hard shadow that follows the chamfer (box-shadow is clipped away). */
-  .tag-wrap {
-    position: relative;
-    isolation: isolate;
-  }
-  .tag-wrap::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    transform: translate(5px, 5px);
-    background: rgb(20 20 20 / 0.85);
-    clip-path: polygon(18px 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%, 0 18px);
-    z-index: -1;
-  }
-
-  /* What a tool that's out leaves behind: its outline painted on the board. */
+  /* A dashed outline where something will go. */
   .tag-shadow {
-    --tag-cut: 18px;
-    position: relative;
-    background:
-      linear-gradient(var(--color-board), var(--color-board)) padding-box,
-      repeating-linear-gradient(-45deg, var(--color-ink) 0 6px, transparent 6px 10px) border-box;
-    border: 3px solid transparent;
-    clip-path: polygon(var(--tag-cut) 0, calc(100% - var(--tag-cut)) 0, 100% var(--tag-cut), 100% 100%, 0 100%, 0 var(--tag-cut));
+    border: 1px dashed var(--color-hole);
+    border-radius: 14px;
+    background: transparent;
   }
 
-  .swing {
-    transform-origin: 50% 16px;
-    transition: transform 0.5s var(--ease-swing);
-  }
-  .swing:hover,
-  .swing:focus-within {
-    transform: rotate(-2deg);
+  /* A thin stripe on a card that needs attention. */
+  .hazard {
+    background: var(--color-loan-ink);
+    opacity: 0.85;
   }
 
-  /* Press: hard-shadowed things sink into the board when you push them. */
+  /* Hover affordance for buttons: a shade, no movement. */
   .press {
-    box-shadow: var(--shadow-hard-sm);
-    transition:
-      transform 0.08s ease-out,
-      box-shadow 0.08s ease-out;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   }
-  .press:hover {
-    box-shadow: var(--shadow-hard);
-    transform: translate(-1px, -1px);
-  }
-  .press:active {
-    box-shadow: 0 0 0 0 var(--color-ink);
-    transform: translate(2px, 2px);
+
+  /* Photo plate behind a tool pictogram. */
+  .plate {
+    background: var(--color-manila);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .swing,
-    .swing:hover,
-    .swing:focus-within,
-    .press,
-    .press:hover,
-    .press:active {
+    .press {
       transition: none;
-      transform: none;
     }
-  }
-
-  /* Rubber-stamp text: dates, counts, labels. */
-  .stamp {
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
-  /* Sheet of paper: forms, tables, threads. */
-  .sheet {
-    background: var(--color-panel);
-    border: 2.5px solid var(--color-ink);
-    box-shadow: var(--shadow-hard);
-  }
-
-  /* Text painted straight onto the board: a flat backing per line so the holes don't fight it. */
-  .on-board {
-    background: var(--color-board);
-    padding: 0.05em 0.3em;
-    box-decoration-break: clone;
-    -webkit-box-decoration-break: clone;
   }
 }
 
-/* Date picker skin (react-day-picker), mapped onto the safety colours. */
+/* Date picker skin (react-day-picker): ink range, struck-out booked days. */
 .rdp-root {
   --rdp-accent-color: var(--color-ink);
-  --rdp-accent-background-color: var(--color-tag);
-  --rdp-range_start-color: var(--color-ink);
-  --rdp-range_end-color: var(--color-ink);
-  --rdp-range_start-date-background-color: var(--color-tag);
-  --rdp-range_end-date-background-color: var(--color-tag);
-  --rdp-range_middle-background-color: var(--color-tag-soft);
-  --rdp-range_middle-color: var(--color-ink);
+  --rdp-accent-background-color: var(--color-manila);
+  --rdp-range_start-color: #fff;
+  --rdp-range_end-color: #fff;
+  --rdp-range_start-date-background-color: var(--color-ink);
+  --rdp-range_end-date-background-color: var(--color-ink);
+  --rdp-range_middle-background-color: var(--color-tag);
+  --rdp-range_middle-color: var(--color-shop-deep);
   --rdp-day-height: 40px;
   --rdp-day-width: 40px;
   --rdp-day_button-height: 38px;
   --rdp-day_button-width: 38px;
-  --rdp-day_button-border-radius: 0;
-  --rdp-selected-border: 2px solid var(--color-ink);
-  --rdp-today-color: var(--color-brick);
+  --rdp-day_button-border-radius: 8px;
+  --rdp-selected-border: 0;
+  --rdp-today-color: var(--color-ink);
   font-family: var(--font-sans);
   font-size: 0.9rem;
 }
 .rdp-root .rdp-caption_label {
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: 0.95rem;
+  font-weight: 600;
 }
 .rdp-root .rdp-chevron {
   fill: var(--color-ink);
 }
 .rdp-root .rdp-day.booked {
-  background-image: repeating-linear-gradient(-45deg, var(--color-brick-soft) 0 4px, transparent 4px 8px);
-  color: var(--color-ink-faint);
+  background: var(--color-manila);
+  color: #9a9ba0;
   text-decoration: line-through;
+  border-radius: 0;
 }
 .booked-swatch {
-  background-image: repeating-linear-gradient(-45deg, var(--color-brick-soft) 0 3px, var(--color-panel) 3px 6px);
-  box-shadow: inset 0 0 0 1.5px var(--color-ink);
+  background: var(--color-manila);
+  border-radius: 3px;
 }
 .rdp-root .rdp-disabled:not(.booked) {
   opacity: 0.35;
 }
 
-/* Clerk's modal, in the shop's colours. */
+/* Clerk's modal, to match. */
 .cl-card,
 .cl-modalContent .cl-card {
-  border: 2.5px solid var(--color-ink) !important;
+  border: 1px solid var(--color-line) !important;
   box-shadow: var(--shadow-hard-lg) !important;
-  border-radius: 0 !important;
+  border-radius: 16px !important;
+}
+
+/* Page-level cards (tool and loan detail) keep their old class names. */
+.tag-wrap {
+  position: relative;
+}
+.tag {
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  background: var(--color-panel);
+  overflow: hidden;
 }

@@ -37,7 +37,7 @@ export default function CommunityPage() {
         <div className="space-y-6 lg:sticky lg:top-24">
           <InvitePanel code={settings.inviteCode} />
           <section className="sheet p-5">
-            <h2 className="font-display text-xl font-extrabold uppercase tracking-[0.03em]">Clock</h2>
+            <h2 className="text-lg font-semibold">Clock</h2>
             <p className="mt-1 text-[15px]">
               Dates and overdue reminders run on <b className="font-mono text-[14px]">{settings.timeZone}</b> time.
             </p>
@@ -83,19 +83,19 @@ function SettingsForm({ settings }: { settings: Settings }) {
         </Field>
 
         <fieldset>
-          <legend className="mb-1.5 block text-[13px] font-bold uppercase tracking-[0.04em]">Who can join</legend>
+          <legend className="mb-1.5 block text-[13px] font-semibold">Who can join</legend>
           <div className="grid gap-3 sm:grid-cols-2">
             {POLICIES.map((p) => (
               <label
                 key={p.value}
                 className={cn(
-                  "flex cursor-pointer gap-3 border-2 border-ink p-3 has-[:focus-visible]:shadow-[0_0_0_4px_var(--color-tag)]",
+                  "flex cursor-pointer gap-3 rounded-xl border border-line p-3 has-[:focus-visible]:shadow-[0_0_0_4px_var(--color-tag)]",
                   form.joinPolicy === p.value ? "bg-tag shadow-[var(--shadow-hard-sm)]" : "bg-panel hover:bg-manila",
                 )}
               >
                 <input type="radio" name="joinPolicy" value={p.value} checked={form.joinPolicy === p.value} onChange={() => set("joinPolicy")(p.value)} className="mt-1 size-4 accent-[var(--color-ink)]" />
                 <span>
-                  <span className="block text-[15px] font-bold">{p.title}</span>
+                  <span className="block text-[15px] font-semibold">{p.title}</span>
                   <span className="mt-0.5 block text-[13px] text-ink-soft">{p.body}</span>
                 </span>
               </label>
@@ -105,15 +105,15 @@ function SettingsForm({ settings }: { settings: Settings }) {
 
         <div className="space-y-1.5">
           <div className="flex items-end justify-between gap-3">
-            <label htmlFor="c-rules" className="block text-[13px] font-bold uppercase tracking-[0.04em]">
+            <label htmlFor="c-rules" className="block text-[13px] font-semibold">
               House rules
             </label>
-            <button type="button" onClick={() => setPreview((p) => !p)} className="text-[12px] font-bold uppercase tracking-[0.05em] underline decoration-2 underline-offset-4">
+            <button type="button" onClick={() => setPreview((p) => !p)} className="text-[12px] font-semibold underline decoration-2 underline-offset-4">
               {preview ? "Edit" : "Preview"}
             </button>
           </div>
           {preview ? (
-            <div className="border-2 border-ink bg-panel p-4">
+            <div className="rounded-xl border border-line bg-panel p-4">
               <Guidelines text={form.guidelines} />
             </div>
           ) : (
@@ -126,7 +126,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
           <Input id="c-contact" type="email" value={form.contactEmail} onChange={(e) => set("contactEmail")(e.target.value)} placeholder="library@example.org" />
         </Field>
       </div>
-      <div className="flex items-center justify-between gap-3 border-t-[2.5px] border-ink bg-manila px-5 py-3 sm:px-6">
+      <div className="flex items-center justify-between gap-3 border-t border-line bg-manila px-5 py-3 sm:px-6">
         <p className="text-[13px] font-semibold text-ink-soft">{dirty ? "Unsaved changes" : "Everything's saved"}</p>
         <Button type="submit" disabled={!dirty} loading={pending === "save"}>
           Save settings
@@ -155,16 +155,16 @@ function InvitePanel({ code }: { code: string | null }) {
   return (
     <section className="sheet overflow-hidden">
       <div className="plank px-5 py-3">
-        <h2 className="font-stencil text-2xl font-black uppercase text-tag">Invite link</h2>
+        <h2 className=" text-lg font-semibold">Invite link</h2>
       </div>
       <div className="space-y-3 p-5">
         <p className="text-[15px]">Anyone with this link joins without waiting for approval. Share it on the street WhatsApp or a flyer, not in public.</p>
         {link ? (
-          <div className="flex items-stretch border-2 border-ink">
+          <div className="flex items-stretch rounded-xl border border-line">
             <code className="min-w-0 flex-1 truncate bg-white px-3 py-2.5 font-mono text-[12.5px]" title={link}>
               {link}
             </code>
-            <button type="button" onClick={copy} className="inline-flex shrink-0 items-center gap-1.5 border-l-2 border-ink bg-tag px-3 text-[13px] font-bold uppercase" aria-live="polite">
+            <button type="button" onClick={copy} className="inline-flex shrink-0 items-center gap-1.5 border-l border-line bg-tag px-3 text-[13px] font-semibold" aria-live="polite">
               {copied ? <Check size={15} strokeWidth={3} /> : <Copy size={15} strokeWidth={2.5} />}
               {copied ? "Copied" : "Copy"}
             </button>

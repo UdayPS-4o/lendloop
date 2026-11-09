@@ -37,11 +37,11 @@ export function ReportDialog({ open, onClose, target, label }: { open: boolean; 
           Tell the admins what&apos;s wrong with {label}. It&apos;s private: nobody else sees that you reported it.
         </p>
         <fieldset className="grid gap-2 sm:grid-cols-2">
-          <legend className="mb-2 text-[13px] font-bold uppercase tracking-[0.04em]">What&apos;s the problem?</legend>
+          <legend className="mb-2 text-[13px] font-semibold">What&apos;s the problem?</legend>
           {REPORT_REASONS.map((r) => (
             <label
               key={r}
-              className={cn("flex cursor-pointer items-center gap-2 border-2 border-ink px-3 py-2 text-sm font-semibold", reason === r ? "bg-tag" : "bg-panel hover:bg-manila")}
+              className={cn("flex cursor-pointer items-center gap-2 rounded-xl border border-line px-3 py-2 text-sm font-semibold", reason === r ? "bg-tag" : "bg-panel hover:bg-manila")}
             >
               <input type="radio" name="reason" value={r} checked={reason === r} onChange={() => setReason(r)} className="accent-[var(--color-ink)]" />
               {REPORT_REASON_LABELS[r]}

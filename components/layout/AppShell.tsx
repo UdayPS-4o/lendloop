@@ -43,29 +43,27 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="plank sticky top-0 z-30">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-6 px-4 sm:px-5">
+      <header className="sticky top-0 z-30 border-b border-[#efefec] bg-white/95 backdrop-blur">
+        <div className="mx-auto flex h-16 w-full max-w-[1200px] items-center gap-4 px-4 sm:px-6">
           <Wordmark href={member ? "/board" : "/"} name={community?.name} className="min-w-0" />
           {member && <DesktopNav isAdmin={!!isAdmin} />}
-          <div className="ml-auto flex shrink-0 items-center gap-3">
+          <div className="ml-auto flex shrink-0 items-center gap-2">
             {me?.trustedLender && (
-              <span className="hidden items-center gap-1 border-[1.5px] border-tag px-1.5 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-tag lg:inline-flex">
+              <span className="hidden h-6 items-center gap-1.5 rounded-full bg-moss px-2.5 text-xs font-medium text-shop-deep lg:inline-flex">
                 <ShieldCheck size={13} /> Trusted lender
               </span>
             )}
             {isAdmin && <AdminChip className="md:hidden" />}
-            <Link href="/settings" className="hidden p-1 text-manila hover:text-tag md:block" aria-label="Settings" title="Settings">
-              <Settings size={20} />
+            <Link href="/settings" className="hidden size-9 place-items-center rounded-lg text-ink-soft hover:bg-manila hover:text-ink md:grid" aria-label="Settings" title="Settings">
+              <Settings size={19} strokeWidth={1.8} />
             </Link>
-            <div className="grid size-8 place-items-center border-2 border-tag bg-tag">
-              <UserButton appearance={{ elements: { avatarBox: "size-7 rounded-none" } }} />
-            </div>
+            <UserButton appearance={{ elements: { avatarBox: "size-8" } }} />
           </div>
         </div>
       </header>
 
-      <main className="pegboard flex-1 pb-24 md:pb-0">
-        <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-5 sm:py-10">
+      <main className="flex-1 pb-24 md:pb-0">
+        <div className="mx-auto w-full max-w-[1200px] px-4 py-8 sm:px-6 sm:py-10">
           {isLoading || !me ? (
             <div className="space-y-4">
               <Skeleton className="h-14 w-72" />
@@ -104,7 +102,7 @@ function DesktopNav({ isAdmin }: { isAdmin: boolean }) {
   const path = usePathname();
   const counts = useCounts();
   return (
-    <nav className="hidden items-stretch self-stretch md:flex" aria-label="Main">
+    <nav className="ml-3 hidden items-center gap-0.5 md:flex" aria-label="Main">
       {LINKS.map((item) => {
         const active = isActive(path, item.href);
         return (
@@ -113,8 +111,8 @@ function DesktopNav({ isAdmin }: { isAdmin: boolean }) {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "relative flex items-center gap-1.5 px-3 text-[13px] font-bold uppercase tracking-[0.06em] transition-colors",
-              active ? "bg-tag text-ink" : "text-manila hover:text-tag",
+              "inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium no-underline transition-colors",
+              active ? "bg-manila text-ink" : "text-ink-faint hover:bg-manila hover:text-ink",
             )}
           >
             {item.label}
@@ -122,7 +120,7 @@ function DesktopNav({ isAdmin }: { isAdmin: boolean }) {
           </Link>
         );
       })}
-      {isAdmin && <AdminChip className="ml-3 self-center" />}
+      {isAdmin && <AdminChip />}
     </nav>
   );
 }
@@ -136,8 +134,8 @@ function AdminChip({ className }: { className?: string }) {
     <Link
       href="/admin/people"
       className={cn(
-        "inline-flex items-center gap-1.5 border-2 px-2 py-1 font-mono text-[11px] font-bold uppercase tracking-wider",
-        active ? "border-tag bg-tag text-ink" : "border-manila/60 text-manila hover:border-tag hover:text-tag",
+        "inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium no-underline transition-colors",
+        active ? "bg-manila text-ink" : "text-ink-faint hover:bg-manila hover:text-ink",
         className,
       )}
     >
@@ -147,14 +145,14 @@ function AdminChip({ className }: { className?: string }) {
   );
 }
 
-/** Thumb-reach navigation on phones: a black toolbar along the bottom. */
+/** Thumb-reach navigation on phones: a plain bar along the bottom. */
 function MobileNav() {
   const path = usePathname();
   const counts = useCounts();
   const items = [...LINKS, { href: "/settings", label: "You", short: "You", icon: UserRound }];
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-30 border-t-[5px] border-tag bg-ink pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-[#efefec] bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
       aria-label="Main"
     >
       <ul className="grid grid-cols-5">
@@ -167,10 +165,10 @@ function MobileNav() {
               <Link
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={cn("relative flex h-16 flex-col items-center justify-center gap-1", active ? "bg-tag text-ink" : "text-manila")}
+                className={cn("relative flex h-16 flex-col items-center justify-center gap-1 no-underline", active ? "text-accent" : "text-ink-faint")}
               >
-                <Icon size={21} strokeWidth={2.25} aria-hidden />
-                <span className="text-[10.5px] font-bold uppercase tracking-[0.05em]">{item.short}</span>
+                <Icon size={21} strokeWidth={active ? 2 : 1.75} aria-hidden />
+                <span className="text-[11px] font-medium">{item.short}</span>
                 {badge ? <Count n={badge} className="absolute right-[calc(50%-22px)] top-1.5" /> : null}
               </Link>
             </li>

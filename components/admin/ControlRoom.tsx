@@ -95,10 +95,10 @@ export function ControlRoom() {
 function Panel({ title, eyebrow, action, children, className }: { title: string; eyebrow?: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={cn("sheet", className)}>
-      <header className="flex items-center justify-between gap-3 border-b-[2.5px] border-ink bg-manila px-5 py-3">
+      <header className="flex items-center justify-between gap-3 border-b border-line bg-manila px-5 py-3">
         <div>
           {eyebrow && <p className="stamp text-[10px] text-ink-faint">{eyebrow}</p>}
-          <h2 className="font-display text-lg font-bold tracking-wide">{title}</h2>
+          <h2 className=" text-lg font-semibold">{title}</h2>
         </div>
         {action}
       </header>
@@ -114,17 +114,17 @@ function Header({ data, now }: { data: Overview; now: number }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <p className="stamp mb-2 inline-block bg-ink px-2 py-0.5 text-tag">Convex ⇄ n8n, live</p>
-        <h1 className="font-stencil text-[clamp(2.6rem,6vw,4.25rem)] font-black uppercase leading-[0.9] tracking-[0.01em]">Automation</h1>
+        <p className="stamp mb-2 inline-block text-ink-faint">Convex ⇄ n8n, live</p>
+        <h1 className=" text-[clamp(2.6rem,6vw,4.25rem)] font-semibold leading-[0.9]">Automation</h1>
         <p className="mt-3 max-w-xl text-[14px] font-medium">
-          <span className="on-board">
+          <span className="">
             Every email and reminder, from the moment Convex records it to the moment n8n confirms it went out. Updates as it happens.
           </span>
         </p>
       </div>
       <div className="flex items-center gap-2">
         {chaosOn && (
-          <span className="stamp inline-flex items-center gap-1.5 border-2 border-ink bg-tag px-2 py-1 text-ink">
+          <span className="stamp inline-flex items-center gap-1.5 rounded-full bg-tag px-2.5 py-0.5 text-shop-deep">
             <FlaskConical size={13} /> Chaos on · ends {timeUntil(data.chaos.expiresAt, now)}
           </span>
         )}
@@ -146,7 +146,7 @@ function Header({ data, now }: { data: Overview; now: number }) {
 function Alerts({ alerts }: { alerts: Overview["alerts"] }) {
   if (alerts.length === 0) {
     return (
-      <div className="flex items-center gap-2 border-2 border-ink bg-moss px-4 py-3 text-sm font-semibold text-shop-deep">
+      <div className="flex items-center gap-2 rounded-xl border border-line bg-moss px-4 py-3 text-sm font-semibold text-shop-deep">
         <CheckCircle2 size={16} /> No open alerts. Health checks run every 15 minutes; alerts resolve themselves when the condition clears.
       </div>
     );
@@ -154,7 +154,7 @@ function Alerts({ alerts }: { alerts: Overview["alerts"] }) {
   return (
     <div className="space-y-2" role="status">
       {alerts.map((a) => (
-        <div key={a._id} className="flex items-start gap-3 border-2 border-ink bg-brick-soft px-4 py-3">
+        <div key={a._id} className="flex items-start gap-3 rounded-xl border border-line bg-brick-soft px-4 py-3">
           <AlertTriangle size={16} className="mt-0.5 shrink-0 text-brick" />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-brick">{ALERT_LABEL[a.kind] ?? a.kind}</p>
@@ -183,16 +183,16 @@ function SignalPath({ data }: { data: Overview }) {
   const confirmRate = p.delivered24h ? Math.round((p.confirmed24h / p.delivered24h) * 100) : null;
   return (
     <section className="sheet overflow-hidden">
-      <div className="pegboard border-b-[2.5px] border-ink px-5 py-6 sm:px-8">
+      <div className=" border-b border-line px-5 py-6 sm:px-8">
         <div className="relative">
-          <div className="absolute left-[10%] right-[10%] top-[30px] h-[3px] bg-ink" aria-hidden />
+          <div className="absolute left-[10%] right-[10%] top-[30px] h-0.5 bg-line" aria-hidden />
           <ol className="relative grid grid-cols-5 gap-2">
             {stations.map((s) => (
               <li key={s.label} className="flex flex-col items-center text-center">
                 <span
                   className={cn(
-                    "grid size-[60px] place-items-center border-[3px] font-mono text-xl font-semibold tabular-nums",
-                    s.tone === "warn" ? "border-tag bg-tag-soft text-ink" : s.tone === "ok" ? "border-shop bg-moss text-shop-deep" : s.tone === "ink" ? "border-ink bg-ink text-panel" : "border-ink/80 bg-panel text-ink",
+                    "grid size-[60px] place-items-center border font-mono text-xl font-semibold tabular-nums",
+                    s.tone === "warn" ? "border-loan bg-loan text-loan-ink" : s.tone === "ok" ? "border-shop bg-moss text-shop-deep" : s.tone === "ink" ? "border-line bg-ink text-panel" : "border-line bg-panel text-ink",
                   )}
                 >
                   {s.value}
@@ -206,7 +206,7 @@ function SignalPath({ data }: { data: Overview }) {
         <div className="mt-5 flex justify-center">
           <span
             className={cn(
-              "stamp inline-flex items-center gap-1.5 border-2 px-2 py-1",
+              "stamp inline-flex items-center gap-1.5 border px-2 py-1",
               p.dead ? "border-brick/40 bg-brick-soft text-brick" : "border-dashed border-hole text-ink-faint",
             )}
           >
@@ -349,7 +349,7 @@ function Reminders({ data }: { data: Overview }) {
 
 function Count({ label, value, tone }: { label: string; value: number; tone?: "ok" | "error" }) {
   return (
-    <div className={cn("border-2 border-ink px-3 py-2.5", tone === "error" ? "bg-brick-soft" : tone === "ok" ? "bg-moss" : "bg-manila")}>
+    <div className={cn("rounded-xl border border-line px-3 py-2.5", tone === "error" ? "bg-brick-soft" : tone === "ok" ? "bg-moss" : "bg-manila")}>
       <p className="font-mono text-2xl font-semibold tabular-nums">{value}</p>
       <p className="text-[11px] text-ink-soft">{label}</p>
     </div>
@@ -365,7 +365,7 @@ function RecentDeliveries({ rows }: { rows: Delivery[] }) {
       ) : (
         <div className="-mx-5 -my-5 overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-[13px]">
-            <thead className="stamp border-b-2 border-ink text-[10.5px] text-ink">
+            <thead className="stamp border-b border-line text-[10.5px] text-ink">
               <tr>
                 <th className="px-5 py-2 font-medium">Event</th>
                 <th className="px-2 py-2 font-medium">To</th>
@@ -379,7 +379,7 @@ function RecentDeliveries({ rows }: { rows: Delivery[] }) {
             <tbody className="divide-y-2 divide-dashed divide-ink/15">
               {rows.map((r) => (
                 <Fragment key={r._id}>
-                  <tr className="hover:bg-board/60">
+                  <tr className="hover:bg-manila/60">
                     <td className="px-5 py-2">
                       <Link href={`/loans/${r.loanId}`} className="font-semibold underline decoration-ink/30 decoration-2 underline-offset-2 hover:decoration-ink">
                         {EVENT_LABEL[r.type] ?? r.type}
@@ -405,7 +405,7 @@ function RecentDeliveries({ rows }: { rows: Delivery[] }) {
                   </tr>
                   {open === r._id && (
                     <tr>
-                      <td colSpan={7} className="bg-board/60 px-5 py-3">
+                      <td colSpan={7} className="bg-manila/60 px-5 py-3">
                         <Attempts outboxId={r._id} />
                       </td>
                     </tr>
@@ -537,11 +537,11 @@ function Chaos({ chaos, now }: { chaos: Overview["chaos"]; now: number }) {
   const [corrupt, setCorrupt] = useState(false);
   const [minutes, setMinutes] = useState(10);
   return (
-    <section className="border-[2.5px] border-dashed border-ink bg-[repeating-linear-gradient(-45deg,var(--color-manila)_0_14px,var(--color-tag-soft)_14px_28px)]">
+    <section className="border border-dashed border-line bg-[repeating-linear-gradient(-45deg,var(--color-manila)_0_14px,var(--color-tag-soft)_14px_28px)]">
       <div className="flex flex-wrap items-start justify-between gap-4 px-5 py-4">
         <div className="max-w-xl">
           <p className="stamp text-[10px] text-ink-faint">Failure injection · time-boxed · audited</p>
-          <h2 className="flex items-center gap-2 font-display text-lg font-bold tracking-wide">
+          <h2 className="flex items-center gap-2 text-lg font-semibold">
             <FlaskConical size={17} /> Chaos switch
           </h2>
           <p className="mt-1 text-[13px] text-ink-soft">
@@ -559,11 +559,11 @@ function Chaos({ chaos, now }: { chaos: Overview["chaos"]; now: number }) {
         )}
       </div>
       {!chaos.allowed ? (
-        <p className="border-t border-dashed border-ink/20 px-5 py-4 text-[13px] text-ink-soft">
+        <p className="border-t border-dashed border-line px-5 py-4 text-[13px] text-ink-soft">
           Off on this deployment. Failure injection only runs where <code className="font-mono text-[12px]">DEMO_MODE=true</code>, never in production.
         </p>
       ) : (
-        <div className="flex flex-wrap items-end gap-5 border-t border-dashed border-ink/20 px-5 py-4">
+        <div className="flex flex-wrap items-end gap-5 border-t border-dashed border-line px-5 py-4">
           <label className="text-[13px]">
             <span className="block font-semibold">Network failure rate · {rate}%</span>
             <input type="range" min={0} max={100} step={10} value={rate} onChange={(e) => setRate(Number(e.target.value))} className="mt-1 w-48 accent-[var(--color-shop)]" />
@@ -574,7 +574,7 @@ function Chaos({ chaos, now }: { chaos: Overview["chaos"]; now: number }) {
           </label>
           <label className="text-[13px]">
             <span className="block font-semibold">For</span>
-            <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className="mt-1 h-8 border-2 border-ink bg-panel px-2 text-[13px]">
+            <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className="mt-1 h-8 rounded-xl border border-line bg-panel px-2 text-[13px]">
               {[5, 10, 30, 60].map((m) => (
                 <option key={m} value={m}>
                   {m} minutes

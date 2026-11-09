@@ -18,7 +18,7 @@ export default function AuditPage() {
       {verdict === undefined ? (
         <Skeleton className="mb-6 h-20" />
       ) : verdict.ok ? (
-        <div className="mb-6 flex items-start gap-3 border-2 border-ink bg-moss px-4 py-3.5 shadow-[var(--shadow-hard-sm)]">
+        <div className="mb-6 flex items-start gap-3 rounded-xl border border-line bg-moss px-4 py-3.5 shadow-[var(--shadow-hard-sm)]">
           <Link2 size={18} className="mt-0.5 text-shop" />
           <div className="text-sm text-shop-deep">
             <p className="font-semibold">Chain intact — {verdict.checked} entries verified.</p>
@@ -29,7 +29,7 @@ export default function AuditPage() {
           </div>
         </div>
       ) : (
-        <div className="mb-6 flex items-start gap-3 border-2 border-ink bg-brick-soft px-4 py-3.5 shadow-[var(--shadow-hard-sm)]" role="alert">
+        <div className="mb-6 flex items-start gap-3 rounded-xl border border-line bg-brick-soft px-4 py-3.5 shadow-[var(--shadow-hard-sm)]" role="alert">
           <Link2Off size={18} className="mt-0.5 text-brick" />
           <div className="text-sm text-brick">
             <p className="font-semibold">Chain broken at entry #{verdict.brokenAtSeq}.</p>
@@ -45,7 +45,7 @@ export default function AuditPage() {
       ) : (
         <div className="sheet overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-[13px]">
-            <thead className="stamp border-b-[2.5px] border-ink bg-manila text-[10.5px] text-ink">
+            <thead className="stamp border-b border-line bg-manila text-[10.5px] text-ink">
               <tr>
                 <th className="px-5 py-2.5 font-medium">#</th>
                 <th className="px-2 py-2.5 font-medium">When</th>
@@ -67,7 +67,7 @@ export default function AuditPage() {
                     </td>
                     <td className="px-2 py-2">
                       {e.actor}
-                      {e.actorRole === "admin" && <span className="ml-1 text-[10px] font-semibold uppercase text-ink-faint">admin</span>}
+                      {e.actorRole === "admin" && <span className="ml-1 text-[10px] font-semibold text-ink-faint">admin</span>}
                     </td>
                     <td className="px-2 py-2 font-mono text-[12px]">{e.action}</td>
                     <td className="px-2 py-2 font-mono text-[11px] text-ink-faint">

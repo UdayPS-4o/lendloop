@@ -35,8 +35,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   }
   return (
     <>
-      <nav className="mb-8 flex items-stretch overflow-x-auto border-[2.5px] border-ink bg-ink shadow-[var(--shadow-hard)]" aria-label="Admin">
-        <span className="stamp flex shrink-0 items-center bg-tag px-3 text-ink">Admin</span>
+      <nav className="mb-8 flex items-center gap-1 overflow-x-auto border-b border-line pb-3" aria-label="Admin">
+        <span className="mr-2 shrink-0 text-sm font-semibold">Admin</span>
         {TABS.map((t) => {
           const active = t.href === "/admin" ? path === "/admin" : path.startsWith(t.href);
           const n = t.badge ? attention?.[t.badge] : undefined;
@@ -46,8 +46,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
               href={t.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "inline-flex shrink-0 items-center gap-1.5 border-l-2 border-ink px-3.5 py-2.5 text-[13px] font-bold uppercase tracking-[0.05em]",
-                active ? "bg-manila text-ink" : "text-manila hover:text-tag",
+                "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium no-underline transition-colors",
+                active ? "bg-manila text-ink" : "text-ink-faint hover:bg-manila hover:text-ink",
               )}
             >
               {t.label}

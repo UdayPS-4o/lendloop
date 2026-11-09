@@ -7,8 +7,8 @@ export const metadata: Metadata = { title: "Privacy" };
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="border-t-2 border-dashed border-ink/25 pt-5 first:border-t-0 first:pt-0">
-      <h2 className="font-display text-2xl font-extrabold uppercase">{title}</h2>
+    <section className="border-t border-dashed border-line pt-5 first:border-t-0 first:pt-0">
+      <h2 className=" text-2xl font-semibold">{title}</h2>
       <div className="mt-2 space-y-2">{children}</div>
     </section>
   );
@@ -74,7 +74,7 @@ export default function PrivacyPage() {
           <Section title="Who runs it">
             <p>
               The library is run by volunteer admins from the neighbourhood. Sign-in is handled by Clerk, data is stored with Convex, and emails are sent through the library&apos;s
-              own mail provider. <ContactLink className="font-bold underline" />
+              own mail provider. <ContactLink className="font-semibold underline" />
             </p>
           </Section>
         </div>

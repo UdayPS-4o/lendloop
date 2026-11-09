@@ -40,14 +40,14 @@ export function ToolDetail({ toolId }: { toolId: Id<"tools"> }) {
 
   return (
     <>
-      <Link href="/board" className="mb-6 inline-flex items-center gap-1.5 bg-ink px-2 py-1 text-[13px] font-bold uppercase tracking-[0.05em] text-manila hover:text-tag">
+      <Link href="/board" className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-ink-faint no-underline hover:text-ink">
         <ArrowLeft size={15} strokeWidth={2.5} /> The board
       </Link>
       <div className="grid items-start gap-8 lg:grid-cols-[1.15fr_1fr]">
         <section className="space-y-6">
           <article className="tag-wrap">
             <div className="tag">
-              <div className="tag-body px-5 pb-6 pt-10 sm:px-7">
+              <div className="tag-body px-5 pb-6 pt-5 sm:px-7">
                 <div className="relative">
                   <ToolPhoto url={tool.photoUrl} category={tool.category} name={tool.name} className="aspect-[16/10]" iconSize={88} />
                   <OutStamp availability={tool.availability} className="text-3xl" />
@@ -57,15 +57,15 @@ export function ToolDetail({ toolId }: { toolId: Id<"tools"> }) {
                   <Badge>{CONDITION_LABELS[tool.condition]}</Badge>
                   <AvailabilityLine availability={tool.availability} isMine={tool.isMine} className="ml-1" />
                 </div>
-                <h1 className="mt-3 font-stencil text-[clamp(2.4rem,5vw,3.6rem)] font-black uppercase leading-[0.92]">{tool.name}</h1>
+                <h1 className="mt-3 text-[clamp(2.4rem,5vw,3.6rem)] font-semibold leading-[0.92]">{tool.name}</h1>
                 <p className="mt-4 max-w-prose whitespace-pre-line text-[16px] leading-relaxed text-ink">{tool.description}</p>
-                <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t-2 border-dashed border-ink/30 pt-4 text-[15px]">
+                <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-line pt-4 text-[15px]">
                   <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="text-ink-faint">Lent by</span>
                     {tool.isMine ? (
                       <b>you</b>
                     ) : (
-                      <Link href={`/neighbours/${tool.lender.id}`} className="font-bold underline decoration-2 underline-offset-4 hover:decoration-tag">
+                      <Link href={`/neighbours/${tool.lender.id}`} className="font-semibold underline decoration-2 underline-offset-4 hover:decoration-tag">
                         {tool.lender.name}
                       </Link>
                     )}
@@ -131,11 +131,11 @@ function OwnerPanel({ pickupNote }: { pickupNote: string | null }) {
   return (
     <div className="sheet overflow-hidden">
       <div className="plank px-5 py-3">
-        <h2 className="font-stencil text-2xl font-black uppercase text-tag">This one&apos;s yours</h2>
+        <h2 className=" text-lg font-semibold">This one&apos;s yours</h2>
       </div>
       <div className="space-y-4 p-5">
         <p className="text-[15px]">Neighbours see it on the board. Say yes or no to requests under Lending; edit the details from My tools.</p>
-        <div className="border-2 border-ink bg-manila p-3">
+        <div className="rounded-xl border border-line bg-manila p-3">
           <p className="stamp flex items-center gap-1.5 text-ink-faint">
             <KeyRound size={13} /> Pickup details
           </p>
@@ -194,8 +194,8 @@ function RequestPanel({ toolId, lenderName, booked }: { toolId: Id<"tools">; len
   return (
     <div className="sheet overflow-hidden">
       <div className="plank flex items-center gap-2 px-5 py-3">
-        <CalendarRange size={20} className="text-tag" />
-        <h2 className="font-stencil text-2xl font-black uppercase text-tag">Borrow it</h2>
+        <CalendarRange size={20} className="text-ink-soft" />
+        <h2 className=" text-lg font-semibold">Borrow it</h2>
       </div>
       <div className="flex flex-col items-center px-2 pt-3 sm:px-4">
         <DayPicker
@@ -221,11 +221,11 @@ function RequestPanel({ toolId, lenderName, booked }: { toolId: Id<"tools">; len
           </span>
         </div>
       </div>
-      <div className="space-y-4 border-t-[2.5px] border-ink px-5 py-5">
+      <div className="space-y-4 border-t border-line px-5 py-5">
         <div
           className={cn(
-            "border-2 border-ink px-3 py-2.5 text-[15px] font-bold",
-            !range?.from ? "bg-manila text-ink-soft" : tooLong ? "bg-red text-white" : "bg-tag text-ink",
+            "rounded-xl border border-line px-3 py-2.5 text-[15px] font-semibold",
+            !range?.from ? "bg-manila text-ink-soft" : tooLong ? "bg-brick-soft text-brick" : "bg-tag text-ink",
           )}
           aria-live="polite"
         >

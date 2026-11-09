@@ -46,21 +46,21 @@ function JoinQueue() {
         <ul className="grid gap-4 md:grid-cols-2">
           {queue.map((p) => (
             <li key={p._id} className="sheet flex flex-col">
-              <div className="hazard h-2.5 border-b-2 border-ink" aria-hidden />
+              <div className="hazard h-1" aria-hidden />
               <div className="flex-1 p-5">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="font-display text-2xl font-extrabold uppercase leading-none">{p.name}</p>
+                  <p className=" text-2xl font-semibold leading-none">{p.name}</p>
                   <span className="stamp text-[10px] text-ink-faint">asked {timeAgo(p.requestedAt)}</span>
                 </div>
                 <p className="mt-1 font-mono text-[12px] text-ink-soft">{p.email ?? "no email"}</p>
                 {p.area && <p className="mt-2 text-[15px]"><b>Area:</b> {p.area}</p>}
                 {p.note ? (
-                  <blockquote className="mt-2 border-l-4 border-ink/30 pl-3 text-[15px] italic text-ink-soft">“{p.note}”</blockquote>
+                  <blockquote className="mt-2 border-l border-line pl-3 text-[15px] italic text-ink-soft">“{p.note}”</blockquote>
                 ) : (
                   <p className="mt-2 text-[13px] text-ink-faint">No note left.</p>
                 )}
               </div>
-              <div className="flex gap-2 border-t-2 border-dashed border-ink/25 px-5 py-3">
+              <div className="flex gap-2 border-t border-dashed border-line px-5 py-3">
                 <Button size="sm" loading={pending === p._id} onClick={() => run(p._id, () => approve({ userId: p._id }), `${p.name.split(" ")[0]} is in — they'll get an email.`)}>
                   Let them in
                 </Button>
@@ -131,7 +131,7 @@ function Members() {
     <section>
       <SectionTitle count={users?.length}>Members</SectionTitle>
       <p className="mb-4 max-w-3xl text-[14px] font-medium leading-[1.75] text-ink">
-        <span className="on-board">A <b>Trusted lender</b> badge shows next to someone&apos;s name everywhere. Emails are masked on purpose. Admins can&apos;t suspend or demote other admins — that takes the
+        <span className="">A <b>Trusted lender</b> badge shows next to someone&apos;s name everywhere. Emails are masked on purpose. Admins can&apos;t suspend or demote other admins — that takes the
         deploy key.</span>
       </p>
       {users === undefined ? (
@@ -141,7 +141,7 @@ function Members() {
       ) : (
         <div className="sheet overflow-x-auto">
           <table className="w-full min-w-[860px] text-left text-[14px]">
-            <thead className="border-b-[2.5px] border-ink bg-manila">
+            <thead className="border-b border-line bg-manila">
               <tr className="stamp text-[10.5px] text-ink">
                 <th className="px-4 py-2.5">Name</th>
                 <th className="px-2 py-2.5">Status</th>
@@ -158,7 +158,7 @@ function Members() {
                 return (
                   <tr key={u._id} className="align-top">
                     <td className="px-4 py-3">
-                      <span className="flex flex-wrap items-center gap-1.5 font-bold">
+                      <span className="flex flex-wrap items-center gap-1.5 font-semibold">
                         {u.status === "active" ? (
                           <Link href={`/neighbours/${u._id}`} className="underline decoration-ink/30 decoration-2 underline-offset-2 hover:decoration-ink">
                             {u.name}
