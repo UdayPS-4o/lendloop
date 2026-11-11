@@ -6,7 +6,7 @@ import { DEFAULT_GUIDELINES } from "./domain";
 export const COMMUNITY_DEFAULTS = {
   name: "LendLoop",
   tagline: "Borrow what you need. Lend what you don't.",
-  joinPolicy: "approval" as const,
+  joinPolicy: "open" as const,
   guidelines: DEFAULT_GUIDELINES,
 };
 

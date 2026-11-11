@@ -98,6 +98,7 @@ describe("joining", () => {
   it("new sign-ins wait at the door until an admin lets them in", async () => {
     const { signIn, admin, outbox } = world();
     const root = await admin();
+    await root.mutation(api.community.update, { name: "Elm Street", tagline: "Share the shed", joinPolicy: "approval", guidelines: "Be kind." });
     const sam = await signIn("sam");
 
     expect((await sam.query(api.users.me, {}))!.status).toBe("new");

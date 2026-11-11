@@ -10,6 +10,16 @@ Next.js 16 (App Router) · Clerk · Convex · n8n (Docker) · TypeScript end to 
 
 ---
 
+## For reviewers
+
+Live: https://fluence.udayps.com
+
+1. **Sign in** with Google or any email. New members join an open community straight away (admins can switch to approve-each-member in Admin → Community).
+2. **Try the admin side:** put your email in the `ADMIN_EMAILS` env var (comma-separated) on the Convex deployment, or run `npx convex run users:setRole` for an existing user. Admin bootstrap only applies to a *verified* email.
+3. **Invite links** skip the approval queue entirely, whatever the join policy.
+4. Clerk's session token must carry `email`, `email_verified` and `name` claims (Clerk dashboard → Sessions → Customize session token).
+
+
 - [What's in the box](#whats-in-the-box)
 - [Quick start](#quick-start)
 - [A five-minute tour](#a-five-minute-tour)

@@ -10,7 +10,7 @@ const STEPS = [
 ] as const;
 
 const TRUST = [
-  { icon: UserCheck, title: "Neighbours, checked by a person", body: "An organiser reviews each new member before they can borrow or lend." },
+  { icon: UserCheck, title: "Neighbours, checked by a person", body: "Organisers can require approval for new members, or open the door to anyone with a link." },
   { icon: Lock, title: "Your address stays private", body: "Only the neighbour you approve sees your pickup details. Emails are never shown." },
   { icon: ShieldCheck, title: "Trusted Lender badges", body: "Organisers mark lenders with a good track record, so you know who to ask first." },
   { icon: FileText, title: "A clear record of every loan", body: "Every request, answer and reminder is timestamped on the loan, so you can always see what happened." },
