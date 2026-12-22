@@ -29,8 +29,8 @@ function convexOrigins(): string[] {
 
 const isDev = process.env.NODE_ENV !== "production";
 const clerk = clerkFrontendApi();
-// Clerk's optional bot-protection script (*.protect.clerk.com) is left out on purpose: letting it run
-// froze the sign-in page for seconds at a time. Sign-in works without it; the browser logs one blocked load.
+// Clerk's optional bot-protection script (*.protect.clerk.com) isn't allowed here. Sign-in works without it;
+// the browser just logs a blocked load. To turn it on, allow that host in script-src, connect-src and frame-src.
 
 const csp = [
   "default-src 'self'",
