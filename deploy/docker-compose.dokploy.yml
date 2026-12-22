@@ -65,7 +65,7 @@ services:
       LENDLOOP_CALLBACK_SIGNING_KEYS: ${LENDLOOP_CALLBACK_SIGNING_KEYS}
       LENDLOOP_WEBHOOK_TOKEN: ${LENDLOOP_WEBHOOK_TOKEN}
       LENDLOOP_CONVEX_SITE_URL: https://fluence-site.udayps.com
-      LENDLOOP_APP_URL: https://fluence.udayps.com
+      LENDLOOP_APP_URL: https://lendloop.udayps.com
       LENDLOOP_MAIL_FROM: "LendLoop <no-reply@udayps.com>"
       LENDLOOP_ALERT_WEBHOOK_URL: ${LENDLOOP_ALERT_WEBHOOK_URL:-}
       GENERIC_TIMEZONE: ${TIMEZONE:-Asia/Kolkata}

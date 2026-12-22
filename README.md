@@ -21,7 +21,7 @@ Nothing to install for a first look:
 1. **Signed out**, the front page shows tool names, categories and how many are out. Nothing else leaves the backend.
 2. **Sign in** with Google or any email, accept the house rules, and you're on the board. If the community is set to approve newcomers, you'll see a waiting screen until an admin lets you in.
 3. **See both sides of a loan.** You can't borrow your own tool, so use two accounts (a second browser profile works). List a tool with the first, request it with the second, then approve it, chat, and mark it returned. Both windows update live.
-4. **The admin side** (moderation, all loans, Trusted Lender, the automation control room, the audit log) needs the `admin` role, which no one can give themselves. Ask me and I'll make your account an admin. On your own copy, `npm run setup -- --admin-email=you@example.com` does it.
+4. **The admin side** (moderation, all loans, Trusted Lender, the automation control room, the audit log) needs the `admin` role, which no one can give themselves. Reviewers get an admin login and a member login by email; anyone else is welcome to ask me for access. On your own copy, `npm run setup -- --admin-email=you@example.com` does it.
 5. **Emails** from the live demo go to a private test inbox (Mailpit), not to real addresses. The loan's timeline shows each one being sent and confirmed. Run it locally to read them.
 
 - [What's in the box](#whats-in-the-box)
