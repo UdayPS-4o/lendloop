@@ -10,7 +10,7 @@ const STEPS = [
 ] as const;
 
 const TRUST = [
-  { icon: UserCheck, title: "Neighbours, checked by a person", body: "Organisers can require approval for new members, or open the door to anyone with a link." },
+  { icon: UserCheck, title: "You choose who joins", body: "Organisers can require approval for new members, or open the door to anyone with a link." },
   { icon: Lock, title: "Your address stays private", body: "Only the neighbour you approve sees your pickup details. Emails are never shown." },
   { icon: ShieldCheck, title: "Trusted Lender badges", body: "Organisers mark lenders with a good track record, so you know who to ask first." },
   { icon: FileText, title: "A clear record of every loan", body: "Every request, answer and reminder is timestamped on the loan, so you can always see what happened." },
@@ -48,7 +48,7 @@ export default function Home() {
             </a>
           </div>
           <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-ink-faint">
-            {["Free, always", "Neighbours only", "Addresses stay private"].map((t) => (
+            {["Free, always", "One neighbourhood", "Addresses stay private"].map((t) => (
               <li key={t} className="inline-flex items-center gap-1.5">
                 <Check size={16} strokeWidth={2} className="text-accent" aria-hidden />
                 {t}

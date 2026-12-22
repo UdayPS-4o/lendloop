@@ -1,10 +1,20 @@
 // Runs after the per-reminder branch has finished (executionOrder v1 runs
 // branches top to bottom). Always posts a run summary, even for "0 due".
-const safeAll = (name) => {
-  try { return $(name).all(); } catch (e) { return []; }
+// "Sign write-back" runs once per path that reaches it (emailed, no address on
+// file, failed), and .all() alone returns only the last run. Count every run,
+// or a failed email could hide behind a later success.
+const settledRows = () => {
+  const rows = new Map();
+  for (let run = 0; run < 50; run++) {
+    let items;
+    try { items = $('Sign write-back').all(0, run); } catch (e) { break; }
+    if (!items || items.length === 0) break;
+    for (const i of items) rows.set(i.json.body, i.json.status);
+  }
+  return [...rows.values()];
 };
 const claim = $('Claim due-soon loans').first().json;
-const settled = safeAll('Sign write-back').map((i) => i.json.status);
+const settled = settledRows();
 const summary = {
   executionId: String($execution.id),
   workflow: 'due-soon-reminders',

@@ -19,8 +19,8 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       { name: "Lend a tool", url: "/listings?new=1" },
-      { name: "Borrowing", url: "/requests" },
-      { name: "Lending", url: "/incoming" },
+      { name: "My requests", url: "/requests" },
+      { name: "Incoming requests", url: "/incoming" },
     ],
   };
 }

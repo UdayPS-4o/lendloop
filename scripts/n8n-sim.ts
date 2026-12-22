@@ -8,12 +8,17 @@
  *   npx tsx scripts/n8n-sim.ts attack        # tampered / stale / replayed / wrong-audience
  *
  * Env: CONVEX_SITE_URL (default http://127.0.0.1:3211),
- *      N8N_CALLBACK_SIGNING_KEYS (same value as the Convex deployment).
+ *      N8N_CALLBACK_SIGNING_KEYS (same value as the Convex deployment; read
+ *      from n8n/.env, which `npm run setup` writes, when not set).
  */
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { AUDIENCES, parseKeyring, SIGNATURE_HEADER, signRequest } from "../convex/lib/signing";
 
 const site = (process.env.CONVEX_SITE_URL ?? "http://127.0.0.1:3211").replace(/\/$/, "");
-const keyring = parseKeyring(process.env.N8N_CALLBACK_SIGNING_KEYS);
+const envFile = join(__dirname, "..", "n8n", ".env");
+const fromSetup = () => (existsSync(envFile) ? readFileSync(envFile, "utf8").match(/^LENDLOOP_CALLBACK_SIGNING_KEYS=(.+)$/m)?.[1].trim() : undefined);
+const keyring = parseKeyring(process.env.N8N_CALLBACK_SIGNING_KEYS ?? fromSetup());
 
 async function post(path: string, audience: string, payload: unknown, opts: { nowMs?: number; tamper?: boolean } = {}) {
   const body = JSON.stringify(payload);

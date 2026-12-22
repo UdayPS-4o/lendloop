@@ -11,7 +11,7 @@ export default function IncomingPage() {
   const loans = useQuery(api.loans.incoming);
   return (
     <>
-      <PageHeader eyebrow="Neighbours asking for your tools" title="Lending" />
+      <PageHeader eyebrow="Neighbours asking for your tools" title="Incoming requests" />
       {loans === undefined ? (
         <div className="space-y-3">{Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-32" />)}</div>
       ) : loans.length === 0 ? (

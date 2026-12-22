@@ -1,7 +1,6 @@
 "use client";
 
 import { useMutation } from "convex/react";
-import { ConvexError } from "convex/values";
 import type { FunctionReturnType } from "convex/server";
 import { Clock3, DoorOpen, Mail, Ticket } from "lucide-react";
 import Link from "next/link";
@@ -56,19 +55,13 @@ function JoinScreen({ me, community }: { me: Me; community: Community }) {
     e.preventDefault();
     if (!accepted) return;
     const usingCode = !!code && !badCode;
-    const result = await run("join", async () => {
-      try {
-        return await join({ acceptGuidelines: true, inviteCode: usingCode ? code : undefined, area: area.trim() || undefined, note: note.trim() || undefined });
-      } catch (err) {
-        // An expired link shouldn't trap anyone: fall back to asking an admin.
-        if (usingCode && err instanceof ConvexError && (err.data as { code?: string }).code === "INVALID_INPUT") {
-          invite.clear();
-          setBadCode(true);
-        }
-        throw err;
-      }
-    });
-    if (result) invite.clear();
+    const result = await run("join", () =>
+      join({ acceptGuidelines: true, inviteCode: usingCode ? code : undefined, area: area.trim() || undefined, note: note.trim() || undefined }),
+    );
+    if (!result) return;
+    invite.clear();
+    // An expired link shouldn't trap anyone: fall back to asking an admin.
+    if (result.inviteRejected) setBadCode(true);
   }
 
   return (
@@ -98,7 +91,11 @@ function JoinScreen({ me, community }: { me: Me; community: Community }) {
             An admin lets new members in, usually within a day. You&apos;ll get an email when you&apos;re approved.
           </p>
         ) : null}
-        {badCode && <p className="rounded-xl border border-line bg-brick-soft px-3 py-2 text-sm font-semibold text-brick">That invite link has expired, so this will go to an admin instead.</p>}
+        {badCode && (
+          <p className="rounded-xl border border-line bg-brick-soft px-3 py-2 text-sm font-semibold text-brick">
+            {straightIn ? "That invite link has expired, but you can still join without it." : "That invite link has expired, so this will go to an admin instead."}
+          </p>
+        )}
 
         <Field label="Your area" htmlFor="join-area" hint="Roughly where you are, so neighbours know how far a pickup is. Never your address.">
           <Input id="join-area" value={area} onChange={(e) => setArea(e.target.value)} maxLength={LIMITS.area.max} placeholder="Elm St, north end" autoComplete="off" />

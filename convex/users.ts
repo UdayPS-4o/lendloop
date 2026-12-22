@@ -145,7 +145,7 @@ export const join = viewerMutation({
     area: v.optional(v.string()),
     note: v.optional(v.string()),
   },
-  returns: v.object({ status: vMemberStatus }),
+  returns: v.object({ status: vMemberStatus, inviteRejected: v.optional(v.boolean()) }),
   handler: async (ctx, { acceptGuidelines, inviteCode, area, note }) => {
     const status = memberStatus(ctx.user);
     if (status !== "new") return { status: status! };
@@ -157,7 +157,8 @@ export const join = viewerMutation({
     const community = await getCommunity(ctx);
     const code = inviteCode?.trim().toLowerCase();
     const validInvite = !!code && !!community.inviteCode && timingSafeEqual(code, community.inviteCode);
-    if (code && !validInvite) throw invalid("That invite link has expired. Ask a neighbour for a new one, or send a request to join.");
+    // Returned, not thrown: a throw rolls back the whole mutation, including the attempt we just counted.
+    if (code && !validInvite) return { status: status!, inviteRejected: true };
 
     const now = Date.now();
     const joinsNow = community.joinPolicy === "open" || validInvite;
@@ -201,6 +202,7 @@ export const setNotifications = viewerMutation({
   args: { requests: v.boolean(), updates: v.boolean(), messages: v.boolean(), reminders: v.boolean() },
   returns: v.null(),
   handler: async (ctx, prefs) => {
+    await enforceRateLimit(ctx, "changeSettings", ctx.user._id); // each change adds an audit row
     await ctx.db.patch(ctx.user._id, { notify: prefs });
     await audit(ctx, { actor: ctx.user, action: "user.notifications_changed", targetType: "user", targetId: ctx.user._id, details: prefs });
     return null;

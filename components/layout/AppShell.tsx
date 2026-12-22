@@ -30,12 +30,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const started = useRef(false);
 
+  // Once per signed-in session: creates the record on a first visit, and picks up a
+  // changed name, photo or admin grant on later ones. Deliberately not re-run when
+  // `me` turns null, because that also happens right after someone deletes their account.
   useEffect(() => {
-    if (isAuthenticated && me === null && !started.current) {
-      started.current = true;
-      void ensure().finally(() => (started.current = false));
-    }
-  }, [isAuthenticated, me, ensure]);
+    if (!isAuthenticated) started.current = false;
+    if (!isAuthenticated || started.current) return;
+    started.current = true;
+    ensure().catch(() => (started.current = false));
+  }, [isAuthenticated, ensure]);
 
   const member = me?.status === "active";
   const isAdmin = member && me.role === "admin";
@@ -83,9 +86,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 const LINKS = [
   { href: "/board", label: "Board", short: "Board", icon: LayoutGrid },
-  { href: "/listings", label: "My tools", short: "My tools", icon: Wrench },
-  { href: "/requests", label: "Borrowing", short: "Borrowing", icon: ArrowLeftRight, badge: "borrowing" as const },
-  { href: "/incoming", label: "Lending", short: "Lending", icon: Hammer, badge: "lending" as const },
+  { href: "/listings", label: "My listings", short: "Listings", icon: Wrench },
+  { href: "/requests", label: "My requests", short: "Requests", icon: ArrowLeftRight, badge: "borrowing" as const },
+  { href: "/incoming", label: "Incoming requests", short: "Incoming", icon: Hammer, badge: "lending" as const },
 ];
 
 function useCounts() {
@@ -102,7 +105,7 @@ function DesktopNav({ isAdmin }: { isAdmin: boolean }) {
   const path = usePathname();
   const counts = useCounts();
   return (
-    <nav className="ml-3 hidden items-center gap-0.5 md:flex" aria-label="Main">
+    <nav className="ml-3 hidden shrink-0 items-center gap-0.5 whitespace-nowrap md:flex" aria-label="Main">
       {LINKS.map((item) => {
         const active = isActive(path, item.href);
         return (
@@ -115,7 +118,9 @@ function DesktopNav({ isAdmin }: { isAdmin: boolean }) {
               active ? "bg-manila text-ink" : "text-ink-faint hover:bg-manila hover:text-ink",
             )}
           >
-            {item.label}
+            {/* Full names need the width of a laptop; tablets get the phone's short ones. */}
+            <span className="lg:hidden">{item.short}</span>
+            <span className="hidden lg:inline">{item.label}</span>
             {item.badge && <Count n={counts[item.badge]} />}
           </Link>
         );

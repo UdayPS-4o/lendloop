@@ -119,7 +119,7 @@ export function HeroPreview() {
         <div className="flex items-center justify-between rounded-[10px] border border-line px-3 py-2.5 text-sm">
           <span className="inline-flex items-center gap-2">
             <CalendarDays size={16} strokeWidth={1.8} />
-            Thu 12 – Sat 14 Nov
+            Thursday – Saturday
           </span>
           <span className="text-ink-faint">3 days</span>
         </div>

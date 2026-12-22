@@ -83,6 +83,8 @@ export const exportData = viewerMutation({
 /**
  * Delete my account.
  *
+ * - Blocked while suspended: deleting and signing up again would otherwise
+ *   shake off the suspension. An organiser can still erase the account.
  * - Blocked while a tool is physically out (either direction): settle first.
  * - Listings come off the board; requests that haven't started are cancelled
  *   and the other side is told.
@@ -98,6 +100,7 @@ export const deleteAccount = viewerMutation({
   returns: v.null(),
   handler: async (ctx) => {
     const user = ctx.user;
+    if (memberStatus(user) === "suspended") throw conflict("Your account is suspended, so it can't be deleted here. Contact the organisers and they'll sort it out.");
     const blocking = await openLoansBlockingExit(ctx, user);
     if (blocking.borrowedOut > 0) {
       throw conflict(`You still have ${blocking.borrowedOut === 1 ? "a tool" : `${blocking.borrowedOut} tools`} on loan. Return ${blocking.borrowedOut === 1 ? "it" : "them"} first.`);

@@ -82,7 +82,7 @@ export function NeighbourProfile({ userId }: { userId: Id<"users"> }) {
       <section className="mt-10">
         <SectionTitle count={p.tools.length}>{p.isMe ? "Your tools" : `${first}'s tools`}</SectionTitle>
         {p.tools.length === 0 ? (
-          <EmptyState title="Nothing hung up yet" body={p.isMe ? "List something from My tools and it'll show here." : `${first} hasn't listed anything.`} />
+          <EmptyState title="Nothing hung up yet" body={p.isMe ? "List something from My listings and it'll show here." : `${first} hasn't listed anything.`} />
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {p.tools.map((t) => (

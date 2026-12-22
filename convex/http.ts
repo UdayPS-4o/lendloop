@@ -34,7 +34,7 @@ async function readVerified(
     return { ok: false, response: json(413, { error: "payload_too_large" }) };
   }
   const body = await request.text();
-  if (body.length > MAX_BODY_BYTES) return { ok: false, response: json(413, { error: "payload_too_large" }) };
+  if (new TextEncoder().encode(body).length > MAX_BODY_BYTES) return { ok: false, response: json(413, { error: "payload_too_large" }) };
 
   let keyring;
   try {

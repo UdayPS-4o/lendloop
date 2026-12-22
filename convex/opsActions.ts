@@ -3,7 +3,7 @@ import { internal } from "./_generated/api";
 import { action, internalMutation, internalQuery } from "./_generated/server";
 import { audit } from "./lib/audit";
 import { forbidden, unauthenticated } from "./lib/errors";
-import { getViewer } from "./lib/functions";
+import { getViewer, isActiveMember } from "./lib/functions";
 import { N8N_PATHS, n8nAuthHeaders, n8nUrl } from "./lib/n8n";
 import { policy } from "./lib/policy";
 import { AUDIENCES, parseKeyring, SIGNATURE_HEADER, signRequest } from "./lib/signing";
@@ -18,7 +18,7 @@ export const viewerForAction = internalQuery({
   args: {},
   handler: async (ctx) => {
     const user = await getViewer(ctx);
-    return user ? { _id: user._id, role: user.role } : null;
+    return user && isActiveMember(user) ? { _id: user._id, role: user.role } : null;
   },
 });
 

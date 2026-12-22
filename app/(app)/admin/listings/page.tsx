@@ -31,7 +31,7 @@ export default function AdminListingsPage() {
                 <CategoryIcon category={t.category} size={20} strokeWidth={2} />
               </span>
               <div className="min-w-0 flex-1">
-                <Link href={`/tools/${t._id}`} className=" text-xl font-semibold leading-tight hover:underline">
+                <Link href={`/tools/${t._id}`} className="wrap-anywhere text-xl font-semibold leading-tight hover:underline">
                   {t.name}
                 </Link>
                 <p className="mt-0.5 line-clamp-2 text-[14px] text-ink-soft">{t.description}</p>

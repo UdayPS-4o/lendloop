@@ -12,8 +12,9 @@ import type { LoanStatus, Role } from "./domain";
  * - Least privilege: admins moderate (remove listings, view loans, grant the
  *   Trusted Lender badge) but cannot act *as* a user — an admin cannot approve
  *   a loan on someone else's tool or edit someone else's listing.
- * - Role changes are not an app action at all: they require a deploy key
- *   (`npx convex run users:setRole`), so no UI bug can escalate privileges.
+ * - Admins can appoint co-admins (audited), but *removing* an admin is not an
+ *   app action: it takes a deploy key (`npx convex run users:setRole`), so a
+ *   hijacked admin session can't lock the others out.
  */
 
 export type Actor = { id: string; role: Role };
@@ -37,6 +38,8 @@ export const policy = {
   cancelLoan: (a: Actor, l: LoanRef) => l.borrowerId === a.id,
   viewLoan: (a: Actor, l: LoanRef) =>
     l.ownerId === a.id || l.borrowerId === a.id || isAdmin(a),
+  // The request note and the decision note: admins see that a loan exists, not what was written on it.
+  readNotes: (a: Actor, l: LoanRef) => isParticipant(a, l),
   // The thread is private to the two people on the loan: admins can't read it.
   readMessages: (a: Actor, l: LoanRef) => isParticipant(a, l),
   sendMessage: (a: Actor, l: LoanRef) =>

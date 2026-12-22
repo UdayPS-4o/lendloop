@@ -343,6 +343,7 @@ export function hasUnread(loan: Doc<"loans">, viewerId: string) {
 async function toCard(ctx: QueryCtx, actor: Actor, loan: Doc<"loans">, today: string) {
   const tool = await ctx.db.get(loan.toolId);
   const viewerIsOwner = loan.ownerId === actor.id;
+  const canReadNotes = policy.readNotes(actor, loan);
   const otherId = viewerIsOwner ? loan.borrowerId : loan.ownerId;
   const other = await ctx.db.get(otherId);
   const lastOutbox = await ctx.db
@@ -372,9 +373,9 @@ async function toCard(ctx: QueryCtx, actor: Actor, loan: Doc<"loans">, today: st
       role: viewerIsOwner ? ("borrower" as const) : ("lender" as const),
     },
     unread: hasUnread(loan, actor.id),
-    // Free text is only shown to the two participants.
-    message: loan.message ?? null,
-    decisionNote: loan.decisionNote ?? null,
+    // Free text is only shown to the two participants, not to admins.
+    message: canReadNotes ? (loan.message ?? null) : null,
+    decisionNote: canReadNotes ? (loan.decisionNote ?? null) : null,
     actions: capabilities(actor, loan, today),
     automation: {
       lastReminderAt: loan.lastReminderAt ?? null,
@@ -500,7 +501,7 @@ export const get = userQuery({
     const card = await toCard(ctx, ctx.actor, loan, today);
     const tool = await ctx.db.get(loan.toolId);
     const pickupNote = policy.viewPickupNote(ctx.actor, loan) && tool?.status === "active" ? (tool.pickupNote ?? null) : null;
-    const youAreOwner = loan.ownerId === ctx.user._id;
+    const youAreBorrower = loan.borrowerId === ctx.user._id;
     const timeline: (typeof vTimelineItem.type)[] = [];
     const push = (item: Omit<typeof vTimelineItem.type, "traceId"> & { traceId?: string }) =>
       timeline.push({ ...item, traceId: item.traceId ?? null });
@@ -514,11 +515,11 @@ export const get = userQuery({
         at: after(loan.decidedAt),
         kind: "status",
         title: loan.status === "declined" ? "Declined" : "Approved",
-        detail: loan.decisionNote ?? null,
+        detail: card.decisionNote,
         tone: loan.status === "declined" ? "warn" : "ok",
       });
     }
-    if (loan.cancelledAt) push({ at: after(loan.cancelledAt), kind: "status", title: "Cancelled", detail: loan.decisionNote ?? null, tone: "warn" });
+    if (loan.cancelledAt) push({ at: after(loan.cancelledAt), kind: "status", title: "Cancelled", detail: card.decisionNote, tone: "warn" });
     if (loan.returnedAt) push({ at: after(loan.returnedAt), kind: "status", title: "Returned", detail: null, tone: "ok" });
 
     const outbox = await ctx.db
@@ -528,7 +529,7 @@ export const get = userQuery({
     for (const row of outbox) {
       if (row.type === "loan.message") continue; // the thread itself shows these
       if (row.status === "skipped") continue; // recipient has these emails switched off
-      const who = row.recipientId === ctx.user._id ? "you" : youAreOwner ? "the borrower" : "the lender";
+      const who = row.recipientId === ctx.user._id ? "you" : row.recipientId === loan.borrowerId ? "the borrower" : "the lender";
       const what = EVENT_LABEL[row.type] ?? row.type;
       if (row.receiptAt) {
         push({ at: row.receiptAt, kind: "automation", title: `Notified ${who} about the ${what}`, detail: `via ${row.receiptChannel ?? "n8n"}`, tone: "ok", traceId: row.traceId });
@@ -548,7 +549,7 @@ export const get = userQuery({
     for (const r of reminders) {
       const what = r.kind === "due_soon" ? "Due-tomorrow heads-up" : "Overdue reminder";
       if (r.status === "sent") {
-        push({ at: r.settledAt ?? r._creationTime, kind: "reminder", title: youAreOwner ? `${what} sent to the borrower` : `${what} sent to you`, detail: r.channel ? `via ${r.channel}` : null, tone: r.kind === "due_soon" ? "neutral" : "warn" });
+        push({ at: r.settledAt ?? r._creationTime, kind: "reminder", title: youAreBorrower ? `${what} sent to you` : `${what} sent to the borrower`, detail: r.channel ? `via ${r.channel}` : null, tone: r.kind === "due_soon" ? "neutral" : "warn" });
       } else if (r.status === "failed") {
         push({ at: r.settledAt ?? r._creationTime, kind: "reminder", title: `${what} failed`, detail: r.kind === "due_soon" ? "Not retried: the loan is overdue the day after." : "Will retry on the next daily run.", tone: "error" });
       }

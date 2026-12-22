@@ -77,6 +77,14 @@
   a {
     text-underline-offset: 3px;
   }
+  /* Names and notes are typed by members: a long link or unbroken word must wrap, not widen the page. */
+  h1,
+  h2,
+  h3,
+  p,
+  blockquote {
+    overflow-wrap: anywhere;
+  }
 }
 
 /* Layered so utilities can still override them case by case. */

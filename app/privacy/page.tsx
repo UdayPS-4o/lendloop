@@ -56,7 +56,7 @@ export default function PrivacyPage() {
             <ul className="list-disc space-y-1.5 pl-5">
               <li>Chat on a loan: deleted six months after the loan ends.</li>
               <li>Delivery logs and security events: 30 days.</li>
-              <li>Photos that were uploaded but never attached to a listing: deleted within about a week.</li>
+              <li>Photos that were uploaded but never attached to a listing: deleted within about two days.</li>
               <li>Your account: until you delete it.</li>
             </ul>
           </Section>

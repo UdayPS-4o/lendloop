@@ -34,7 +34,7 @@ export function LoanCard({ loan }: { loan: LoanCardData }) {
             {loan.tool.removed && <span className="text-xs text-ink-faint">(listing removed)</span>}
           </div>
           <p className="mt-1 flex flex-wrap items-center gap-1 text-[15px] text-ink-soft">
-            {viewerRole === "borrower" ? <>from {person}</> : loan.status === "pending" ? <>{person} would like to borrow it</> : <>lent to {person}</>}
+            {viewerRole === "borrower" ? <>from {person}</> : loan.status === "pending" ? <>{person} would like to borrow it</> : loan.status === "declined" || loan.status === "cancelled" ? <>asked for by {person}</> : <>lent to {person}</>}
             {loan.counterpart.trusted && <ShieldCheck size={14} className="text-shop" aria-label="Trusted lender" />}
           </p>
           <p className="stamp mt-2 inline-block rounded-full bg-manila px-2.5 py-0.5 text-ink-soft">{formatRange(loan.startDate, loan.endDate)}</p>

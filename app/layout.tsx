@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Toaster } from "sonner";
 import { ConvexClientProvider } from "@/components/providers/ConvexClientProvider";
+import { ToastLayer } from "@/components/ui/ToastLayer";
 import "react-day-picker/style.css";
 import "./globals.css";
 
@@ -46,22 +47,24 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           <ConvexClientProvider>{children}</ConvexClientProvider>
         </ClerkProvider>
-        <Toaster
-          position="top-center"
-          offset={80}
-          mobileOffset={80}
-          toastOptions={{
-            style: {
-              background: "#ffffff",
-              color: "#18181b",
-              border: "1px solid #e7e7e4",
-              borderRadius: 12,
-              boxShadow: "0 8px 24px rgb(0 0 0 / 0.08)",
-              fontFamily: "var(--font-geist)",
-              fontWeight: 500,
-            },
-          }}
-        />
+        <ToastLayer>
+          <Toaster
+            position="top-center"
+            offset={80}
+            mobileOffset={80}
+            toastOptions={{
+              style: {
+                background: "#ffffff",
+                color: "#18181b",
+                border: "1px solid #e7e7e4",
+                borderRadius: 12,
+                boxShadow: "0 8px 24px rgb(0 0 0 / 0.08)",
+                fontFamily: "var(--font-geist)",
+                fontWeight: 500,
+              },
+            }}
+          />
+        </ToastLayer>
       </body>
     </html>
   );

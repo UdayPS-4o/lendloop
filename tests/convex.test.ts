@@ -114,6 +114,20 @@ describe("role-based access, enforced in Convex", () => {
     expect(await code(alice.mutation(api.loans.approve, { loanId }))).toBe("OK");
   });
 
+  it("admins can open a loan but never see what the two people wrote on it", async () => {
+    const { alice, bob, admin, drillId } = await setup();
+    const loanId = await bob.mutation(api.loans.request, { toolId: drillId, startDate: addDays(TODAY, 1), endDate: addDays(TODAY, 2), message: "Private: I'm away on Friday" });
+    await alice.mutation(api.loans.decline, { loanId, note: "Private: it's at my mother's" });
+
+    const seen = await admin.query(api.loans.get, { loanId });
+    expect(seen.loan.status).toBe("declined");
+    expect(JSON.stringify(seen)).not.toContain("Private:");
+    expect(JSON.stringify(await admin.query(api.admin.loans, { paginationOpts: { numItems: 20, cursor: null } }))).not.toContain("Private:");
+
+    const own = await bob.query(api.loans.get, { loanId });
+    expect(own.loan).toMatchObject({ message: "Private: I'm away on Friday", decisionNote: "Private: it's at my mother's" });
+  });
+
   it("the UI's buttons come from the same capability check the mutations use", async () => {
     const { alice, bob, drillId } = await setup();
     await bob.mutation(api.loans.request, { toolId: drillId, startDate: addDays(TODAY, 1), endDate: addDays(TODAY, 2) });

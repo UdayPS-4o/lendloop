@@ -41,14 +41,18 @@ export const list = userQuery({
       }),
     ),
     otherReadAt: v.union(v.number(), v.null()),
+    /** True when the thread is longer than the page shown (older messages are cut off). */
+    hasMore: v.boolean(),
   }),
   handler: async (ctx, { loanId }) => {
     const loan = await loadThread(ctx, ctx.actor, loanId);
-    const rows = await ctx.db
+    const fetched = await ctx.db
       .query("loanMessages")
       .withIndex("by_loan", (q) => q.eq("loanId", loanId))
       .order("desc")
-      .take(PAGE);
+      .take(PAGE + 1);
+    const hasMore = fetched.length > PAGE;
+    const rows = hasMore ? fetched.slice(0, PAGE) : fetched;
     const names = new Map<string, string>();
     for (const id of [loan.ownerId, loan.borrowerId]) names.set(id, publicName(await ctx.db.get(id)));
     const viewerIsOwner = loan.ownerId === ctx.user._id;
@@ -62,6 +66,7 @@ export const list = userQuery({
       })),
       // "Seen" marker for the sender's last message.
       otherReadAt: (viewerIsOwner ? loan.borrowerReadAt : loan.ownerReadAt) ?? null,
+      hasMore,
     };
   },
 });

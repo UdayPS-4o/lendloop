@@ -32,7 +32,7 @@ export default function CommunityPage() {
   return (
     <>
       <PageHeader eyebrow="How the library runs" title="Community" />
-      <div className="grid items-start gap-8 lg:grid-cols-[1.3fr_1fr]">
+      <div className="grid items-start grid-cols-1 gap-8 lg:grid-cols-[1.3fr_1fr]">
         <SettingsForm settings={settings} />
         <div className="space-y-6 lg:sticky lg:top-24">
           <InvitePanel code={settings.inviteCode} />

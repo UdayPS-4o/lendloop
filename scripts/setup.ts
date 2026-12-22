@@ -51,8 +51,10 @@ const prod = args.has("prod");
 const N8N_ENV = prod ? join(ROOT, "deploy", ".env") : join(ROOT, "n8n", ".env");
 const N8N_ENV_EXAMPLE = join(ROOT, "n8n", ".env.example");
 const DEPLOY_ENV_EXAMPLE = join(ROOT, "deploy", ".env.example");
-// The Convex CLI to call. Override for self-hosted setups, e.g. CONVEX_CLI="npx convex --url ...".
-const CONVEX_CLI = (process.env.CONVEX_CLI ?? "npx convex").split(" ");
+// The Convex CLI to call: the installed one, run with this same Node. Going through `npx` would fail on
+// Windows, where it's a .cmd file that can't be spawned without a shell.
+// Override for self-hosted setups, e.g. CONVEX_CLI="node node_modules/convex/bin/main.js --url ...".
+const CONVEX_CLI = process.env.CONVEX_CLI?.split(" ") ?? [process.execPath, join(ROOT, "node_modules", "convex", "bin", "main.js")];
 /** `convex env …` against the right deployment. */
 const convexEnv = (...rest: string[]) => [...CONVEX_CLI.slice(1), "env", ...rest, ...(prod ? ["--prod"] : [])];
 
@@ -212,7 +214,7 @@ for (const [name, value] of convexVars) {
   // The value goes in on stdin: never through a shell, never in the process list.
   const res = spawnSync(CONVEX_CLI[0], convexEnv("set", name), { cwd: ROOT, input: value, stdio: ["pipe", "ignore", "pipe"], encoding: "utf8" });
   if (res.status !== 0) {
-    console.error(`✗ couldn't set ${name} on Convex: ${(res.stderr || "").trim().split("\n").pop()}`);
+    console.error(`✗ couldn't set ${name} on Convex: ${(res.stderr || res.error?.message || "").trim().split("\n").pop()}`);
     process.exit(1);
   }
   console.log(`✓ Convex ${name} ${SECRET_VARS.has(name) ? "(secret)" : `= ${value}`}`);

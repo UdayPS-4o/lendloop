@@ -337,11 +337,15 @@ export const auditLog = adminQuery({
   },
 });
 
+/** One query can only read so many rows. Past this, `truncated` says the check was partial. */
+const MAX_VERIFIED_ENTRIES = 10_000;
+
 export const verifyAudit = adminQuery({
   args: {},
   handler: async (ctx) => {
     authorize(policy.viewAuditLog(ctx.actor));
-    const entries = await ctx.db.query("auditLog").withIndex("by_seq").order("asc").take(10_000);
-    return { ...verifyChain(entries), verifiedAt: Date.now() };
+    const entries = await ctx.db.query("auditLog").withIndex("by_seq").order("asc").take(MAX_VERIFIED_ENTRIES + 1);
+    const truncated = entries.length > MAX_VERIFIED_ENTRIES;
+    return { ...verifyChain(entries.slice(0, MAX_VERIFIED_ENTRIES)), truncated, verifiedAt: Date.now() };
   },
 });

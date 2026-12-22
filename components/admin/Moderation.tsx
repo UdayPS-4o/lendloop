@@ -92,7 +92,7 @@ export function SuspendDialog({ target, onClose, onDone }: { target: MemberTarge
             <li>Loans already out stay open so tools can still come home.</li>
             <li>They see your reason when they sign in. You can reinstate them any time.</li>
           </ul>
-          <Field label={`Reason, shown to ${first}`} htmlFor="suspend-reason" hint={`Up to ${LIMITS.statusReason.max} characters. Also kept in the audit log.`}>
+          <Field label={`Reason, shown to ${first}`} htmlFor="suspend-reason" hint={`Up to ${LIMITS.statusReason.max} characters.`}>
             <Textarea
               id="suspend-reason"
               value={reason}

@@ -11,7 +11,7 @@ export default function MyRequestsPage() {
   const loans = useQuery(api.loans.myRequests);
   return (
     <>
-      <PageHeader eyebrow="Things you asked for" title="Borrowing" />
+      <PageHeader eyebrow="Things you asked for" title="My requests" />
       {loans === undefined ? (
         <div className="space-y-3">{Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-32" />)}</div>
       ) : loans.length === 0 ? (

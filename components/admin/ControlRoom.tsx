@@ -51,6 +51,9 @@ const EVENT_LABEL: Record<string, string> = {
   "loan.declined": "Decline",
   "loan.cancelled": "Cancellation",
   "loan.returned": "Return",
+  "loan.message": "Chat message",
+  "member.requested": "Join request",
+  "member.approved": "Welcome",
 };
 
 export function ControlRoom() {
@@ -61,7 +64,7 @@ export function ControlRoom() {
       <div className="space-y-6">
         <Skeleton className="h-14" />
         <Skeleton className="h-48" />
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Skeleton className="h-64" />
           <Skeleton className="h-64" />
         </div>
@@ -73,12 +76,12 @@ export function ControlRoom() {
       <Header data={data} now={now} />
       <Alerts alerts={data.alerts} />
       <SignalPath data={data} />
-      <div className="grid items-start gap-6 lg:grid-cols-2">
+      <div className="grid items-start grid-cols-1 gap-6 lg:grid-cols-2">
         <DeadLetters rows={data.deadLetters} />
         <Reminders data={data} />
       </div>
       <RecentDeliveries rows={data.recent} />
-      <div className="grid items-start gap-6 lg:grid-cols-2">
+      <div className="grid items-start grid-cols-1 gap-6 lg:grid-cols-2">
         <Failures rows={data.failures} />
         <div className="space-y-6">
           <Wiring config={data.config} />
@@ -188,7 +191,7 @@ function SignalPath({ data }: { data: Overview }) {
           <div className="absolute left-[10%] right-[10%] top-[30px] h-0.5 bg-line" aria-hidden />
           <ol className="relative grid grid-cols-5 gap-2">
             {stations.map((s) => (
-              <li key={s.label} className="flex flex-col items-center text-center">
+              <li key={s.label} className="flex min-w-0 flex-col items-center text-center">
                 <span
                   className={cn(
                     "grid size-[60px] place-items-center border font-mono text-xl font-semibold tabular-nums",
@@ -197,7 +200,7 @@ function SignalPath({ data }: { data: Overview }) {
                 >
                   {s.value}
                 </span>
-                <span className="mt-2 text-[13px] font-semibold">{s.label}</span>
+                <span className="mt-2 text-[11px] font-semibold sm:text-[13px]">{s.label}</span>
                 <span className="text-[11px] text-ink-faint">{s.sub}</span>
               </li>
             ))}
@@ -381,7 +384,8 @@ function RecentDeliveries({ rows }: { rows: Delivery[] }) {
                 <Fragment key={r._id}>
                   <tr className="hover:bg-manila/60">
                     <td className="px-5 py-2">
-                      <Link href={`/loans/${r.loanId}`} className="font-semibold underline decoration-ink/30 decoration-2 underline-offset-2 hover:decoration-ink">
+                      {/* Membership events (join request, approved, suspended) have no loan: they belong to People. */}
+                      <Link href={r.loanId ? `/loans/${r.loanId}` : "/admin/people"} className="font-semibold underline decoration-ink/30 decoration-2 underline-offset-2 hover:decoration-ink">
                         {EVENT_LABEL[r.type] ?? r.type}
                       </Link>
                     </td>

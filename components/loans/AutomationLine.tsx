@@ -18,9 +18,10 @@ const WHO_IS_TOLD: Record<string, "lender" | "borrower"> = {
 
 /**
  * The automation behind a loan, in plain words: who got told what, and
- * whether n8n confirmed it. `viewerRole` is the viewer's side of the loan.
+ * whether n8n confirmed it. `viewerRole` is the viewer's side of the loan;
+ * an admin looking in is an "observer" and is never "you".
  */
-export function AutomationLine({ automation, viewerRole, className }: { automation: Automation; viewerRole: "lender" | "borrower"; className?: string }) {
+export function AutomationLine({ automation, viewerRole, className }: { automation: Automation; viewerRole: "lender" | "borrower" | "observer"; className?: string }) {
   const items: { icon: ReactNode; text: string; tone: "ok" | "muted" | "warn" | "error" }[] = [];
   const n = automation.lastNotice;
   if (n) {

@@ -85,21 +85,21 @@ const settings = appUrl ? appUrl + '/settings' : '';
 // Correlation id (no PII): matches the loan timeline and the admin console.
 const ref = String(e.traceId || '').replace(/[^a-f0-9]/gi, '').slice(0, 16);
 
-// Shop-floor look, matching the app: ink header with a safety-yellow rule,
-// a manila tag for the event, a yellow button with a hard edge.
+// Calm and minimal, matching the app: a white card with a hairline border, a
+// soft teal tag for the event, a near-black button.
 const html =
-  '<div style="background:#e9dfc8;padding:28px 12px;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">' +
-  '<div style="max-width:520px;margin:0 auto;background:#fffaf0;border:3px solid #141414">' +
-  '<div style="background:#141414;border-bottom:5px solid #ffd21f;padding:14px 22px;color:#ffd21f;font-weight:900;letter-spacing:.14em;font-size:13px;text-transform:uppercase">' + esc(community) + '</div>' +
-  '<div style="padding:26px 22px 22px">' +
-  '<div style="display:inline-block;background:#f2e3bf;border:2px solid #141414;padding:3px 10px;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#141414">' + esc(T.tag) + '</div>' +
-  '<p style="font-size:15px;line-height:1.6;color:#2b2722;margin:18px 0 6px">Hi ' + esc(e.recipient.firstName) + ',</p>' +
-  '<p style="font-size:16px;line-height:1.6;color:#141414;margin:0 0 24px">' + T.body + '</p>' +
-  '<a href="' + esc(url) + '" style="display:inline-block;background:#ffd21f;color:#141414;text-decoration:none;padding:12px 20px;border:2px solid #141414;font-weight:800">' + esc(T.cta) + ' →</a>' +
+  '<div style="background:#fafaf9;padding:28px 12px;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">' +
+  '<div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e7e7e4;border-radius:14px">' +
+  '<div style="border-bottom:1px solid #e7e7e4;padding:16px 24px;color:#18181b;font-weight:600;font-size:15px">' + esc(community) + '</div>' +
+  '<div style="padding:24px">' +
+  '<div style="display:inline-block;background:#e6f4f1;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600;color:#115e59">' + esc(T.tag) + '</div>' +
+  '<p style="font-size:15px;line-height:1.6;color:#3f3f46;margin:18px 0 6px">Hi ' + esc(e.recipient.firstName) + ',</p>' +
+  '<p style="font-size:16px;line-height:1.6;color:#18181b;margin:0 0 24px">' + T.body + '</p>' +
+  '<a href="' + esc(url) + '" style="display:inline-block;background:#18181b;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:600">' + esc(T.cta) + ' →</a>' +
   '</div>' +
-  '<div style="border-top:2px dashed #c49a63;padding:14px 22px;font-size:12px;line-height:1.5;color:#6b6157">' +
+  '<div style="border-top:1px solid #e7e7e4;padding:14px 24px;font-size:12px;line-height:1.5;color:#61646b">' +
   'You get this because you’re a member of ' + esc(community) + '. Details stay in the app; this email only tells you something changed.' +
-  (settings ? ' <a href="' + esc(settings) + '" style="color:#6b6157">Choose which emails you get</a>.' : '') +
+  (settings ? ' <a href="' + esc(settings) + '" style="color:#61646b">Choose which emails you get</a>.' : '') +
   (ref ? '<br>Ref ' + esc(ref) : '') +
   '</div></div></div>';
 

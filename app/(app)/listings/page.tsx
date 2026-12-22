@@ -45,7 +45,7 @@ function Listings() {
 
   return (
     <>
-      <PageHeader eyebrow="Things you lend" title="My tools">
+      <PageHeader eyebrow="Things you lend" title="My listings">
         <Button size="lg" onClick={openCreate}>
           <Plus size={18} strokeWidth={3} /> Lend a tool
         </Button>
@@ -70,7 +70,7 @@ function Listings() {
               <ToolPhoto url={tool.photoUrl} category={tool.category} name={tool.name} className="aspect-[4/3] w-full shrink-0 sm:w-40" iconSize={36} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Link href={`/tools/${tool._id}`} className=" text-[24px] font-semibold leading-none hover:underline">
+                  <Link href={`/tools/${tool._id}`} className="wrap-anywhere text-[24px] font-semibold leading-none hover:underline">
                     {tool.name}
                   </Link>
                   <Badge>{CATEGORY_LABELS[tool.category]}</Badge>

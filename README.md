@@ -4,7 +4,7 @@
 
 Next.js 16 (App Router) · Clerk · Convex · n8n (Docker) · TypeScript end to end.
 
-**Running it for your own street?** [docs/DEPLOY.md](docs/DEPLOY.md) takes you from nothing to a live, invite-only library in about an hour, on free tiers plus one small server.
+**Running it for your own street?** [docs/DEPLOY.md](docs/DEPLOY.md) takes you from nothing to a live library your neighbours can join in about an hour, on free tiers plus one small server.
 
 ![The board: every tool with its availability, filterable by category](docs/screenshots/board.png)
 
@@ -12,13 +12,15 @@ Next.js 16 (App Router) · Clerk · Convex · n8n (Docker) · TypeScript end to 
 
 ## For reviewers
 
-Live: https://fluence.udayps.com
+Live: https://lendloop.udayps.com
 
-1. **Sign in** with Google or any email. New members join an open community straight away (admins can switch to approve-each-member in Admin → Community).
-2. **Try the admin side:** put your email in the `ADMIN_EMAILS` env var (comma-separated) on the Convex deployment, or run `npx convex run users:setRole` for an existing user. Admin bootstrap only applies to a *verified* email.
-3. **Invite links** skip the approval queue entirely, whatever the join policy.
-4. Clerk's session token must carry `email`, `email_verified` and `name` claims (Clerk dashboard → Sessions → Customize session token).
+Nothing to install for a first look:
 
+1. **Signed out**, the front page shows tool names, categories and how many are out. Nothing else leaves the backend.
+2. **Sign in** with Google or any email, accept the house rules, and you're on the board. If the community is set to approve newcomers, you'll see a waiting screen until an admin lets you in.
+3. **See both sides of a loan.** You can't borrow your own tool, so use two accounts (a second browser profile works). List a tool with the first, request it with the second, then approve it, chat, and mark it returned. Both windows update live.
+4. **The admin side** (moderation, all loans, Trusted Lender, the automation control room, the audit log) needs the `admin` role, which no one can give themselves. Ask me and I'll make your account an admin. On your own copy, `npm run setup -- --admin-email=you@example.com` does it.
+5. **Emails** from the live demo go to a private test inbox (Mailpit), not to real addresses. The loan's timeline shows each one being sent and confirmed. Run it locally to read them.
 
 - [What's in the box](#whats-in-the-box)
 - [Quick start](#quick-start)
@@ -86,7 +88,7 @@ Deep dives: [docs/DEPLOY.md](docs/DEPLOY.md) (runbook for a real community) · [
 - **Data minimisation as a contract.** Emails are *pointers, not copies*. n8n gets first names, the recipient's email address, a tool name, dates and a link back, and nothing else. The test suite pins this.
 - **One-command wiring** (`npm run setup`): it generates every secret, writes `n8n/.env` (mode 600) and configures Convex. `--rotate` rotates keys with no downtime.
 - **A workflow policy linter in CI.** If a workflow edited in the n8n UI and re-exported drops a security property (signature check, retries, error workflow, no literal secrets…), the build fails.
-- **95 tests** covering:
+- **98 tests** covering:
   - the permission matrix
   - the state machine
   - signing in both directions, *including the actual n8n Code nodes*
@@ -98,7 +100,9 @@ Deep dives: [docs/DEPLOY.md](docs/DEPLOY.md) (runbook for a real community) · [
   - chat alerts
   - audit tamper detection
 
-![Admin control room](docs/screenshots/control-room.png)
+![Admin control room with n8n switched off: four notifications waiting and retrying](docs/screenshots/control-room.png)
+
+*Taken with n8n switched off, to show what an outage looks like: the loans went through, and their notifications wait and retry. The three reminders were sent through `scripts/n8n-sim.ts`.*
 
 ## Quick start
 
@@ -108,7 +112,7 @@ You'll need Node 22+, Docker, and a free Clerk application (use your own keys; n
 npm install
 ```
 
-**1. Convex.** Logs in (or picks a local deployment) and writes `.env.local`. Leave it running in a second terminal, or stop it once it has deployed.
+**1. Convex.** Logs in (or picks a local deployment) and writes `.env.local`. The first push stops with an error saying `CLERK_JWT_ISSUER_DOMAIN` isn't set. That's expected: leave it running, and step 2 fixes it from a second terminal.
 
 ```bash
 npx convex dev
@@ -116,6 +120,16 @@ npx convex dev
 
 **2. Clerk.** In the [Clerk dashboard](https://dashboard.clerk.com):
 - Under **API keys**, copy the publishable and secret keys into `.env.local` (see [`.env.example`](.env.example)).
+- Under **Sessions → Customize session token**, add these claims next to the `aud` one the Convex integration (below) puts there. Without them nobody can become the first admin, because LendLoop only trusts an address Clerk has verified:
+
+  ```json
+  {
+    "name": "{{user.full_name}}",
+    "email": "{{user.primary_email_address}}",
+    "email_verified": "{{user.email_verified}}"
+  }
+  ```
+
 - Under **Integrations → Convex**, activate the integration and copy the **Frontend API URL**. Then:
 
 ```bash
@@ -164,7 +178,7 @@ Forgot `--admin-email`? Run `npx convex run users:setRole '{"email":"you@example
 3. **Incoming** (`/incoming`). Approve one of the seeded requests. Overlapping pending requests are auto-declined *in the same transaction*, and every affected borrower is notified.
    ![Incoming requests](docs/screenshots/incoming.png)
 4. **Loan detail.** The timeline merges loan history with automation activity: notifications sent, confirmed by n8n, and reminders. The `ref` matches the footer of the email.
-   ![Loan page: the tag, the private pickup note, the chat between the two of them, and the timeline with the overdue reminder n8n just sent](docs/screenshots/loan-timeline.png)
+   ![Loan page: the tag, the private pickup note, the chat between the two of them, and the timeline with an overdue reminder written back](docs/screenshots/loan-timeline.png) (Taken with `scripts/n8n-sim.ts` standing in for n8n, hence "via simulator" and the retrying notifications.)
 5. **Overdue reminders.** The seed made you a day late returning a lawn aerator. In `/admin`, press **Run reminders now** (or wait for 09:00). The reminder lands in Mailpit and the run shows up in the control room. Press it again and nothing is sent twice. To make another loan overdue:
 
    ```bash
@@ -210,15 +224,18 @@ flowchart TB
     NE["Error handler"]
     N2["Overdue reminders<br/>daily 09:00"]
     N1["Loan event<br/>notifications"]
+    N3["Due-tomorrow heads-up<br/>daily 09:05"]
   end
   MP[("SMTP · Mailpit locally")]
 
   OB -- "signed event (bearer + HMAC)" --> N1
   N1 -- "signed receipt" --> H
   N2 <-- "signed claim → leased reminders<br/>signed write-backs + run summary" --> H
+  N3 <-- "same signed claim and write-back" --> H
   NE -- "signed, redacted failure" --> H
   N1 --> MP
   N2 --> MP
+  N3 --> MP
 ```
 
 **Why it's shaped like this**
@@ -314,7 +331,7 @@ docs/                    DEPLOY.md, SECURITY.md, PRODUCTION.md, screenshots
 
 ## Roles and permissions
 
-There are two roles, `user` and `admin`, and a membership status on top: only *active* members can use the board, and everyone else signed in sees the membership gate (join, waiting, turned down, suspended). Every public Convex function is built from `userQuery`/`userMutation` or `adminQuery`/`adminMutation` (`convex/lib/functions.ts`), so authentication can't be forgotten. Per-resource authorization is a call into the single policy table (`convex/lib/policy.ts`), and `tests/policy.test.ts` pins the full matrix.
+There are two roles, `user` and `admin`, and a membership status on top: only *active* members can use the board, and everyone else signed in sees the membership gate (join, waiting, turned down, suspended). Convex functions are built from wrappers that check the caller first (`convex/lib/functions.ts`): `viewer*` for anyone signed in, `user*` for active members, `admin*` for admins. The few that aren't are deliberate and listed in [SECURITY.md](docs/SECURITY.md). Per-resource authorization is a call into the single policy table (`convex/lib/policy.ts`), and `tests/policy.test.ts` pins the full matrix.
 
 | Action | Owner | Borrower | Other user | Admin |
 |---|:-:|:-:|:-:|:-:|
@@ -331,6 +348,7 @@ There are two roles, `user` and `admin`, and a membership status on top: only *a
 | Grant / revoke Trusted Lender | | | | ✓ *(not to themself)* |
 | Message on a loan | ✓ | ✓ | ✗ | ✗ *(private to the two of them)* |
 | See the pickup note | ✓ | ✓ *(once approved)* | | |
+| Read the request note and the reason for a decision | ✓ | ✓ | ✗ | ✗ *(sees the loan, not the notes)* |
 | Report a listing or a neighbour | ✓ | ✓ | ✓ | ✓ |
 | Approve / turn down newcomers, suspend / reinstate | | | | ✓ *(not themself or other admins)* |
 | Community name, rules, join policy, invite link | | | | ✓ |
@@ -367,7 +385,7 @@ MAC input:            "lendloop-v1\n" + t + "\n" + audience + "\n" + rawBody
 - **Timestamped**: ±300 s skew, which bounds replay. Receivers are idempotent anyway.
 - **Audience-bound**: each endpoint has its own audience (`n8n:loan-events`, `n8n:overdue-run`, `convex:overdue-claim`, `convex:duesoon-claim`, `convex:reminders`, `convex:receipts`, `convex:failures`, `convex:runs`).
 - **Keyrings with key ids**: `kid:secret,kid:secret`. The first key signs and all keys verify, so rotation needs no downtime (`npm run setup -- --rotate`; three-step runbook in [SECURITY.md](docs/SECURITY.md#5-key-management-runbook)). Secrets must be at least 32 characters, and comparison is constant-time.
-- **Separate secrets per direction**: `EVENTS` (Convex → n8n) and `CALLBACK` (n8n → Convex). A leaked n8n-side key can't forge events *into* n8n, and the other way round.
+- **Separate secrets per direction**: `EVENTS` (Convex → n8n) and `CALLBACK` (n8n → Convex). One leaked key forges one direction only. The n8n server has to hold both, so if that whole server is compromised, rotate both.
 - **Defence in depth on the n8n side**: the webhook node also requires a bearer token stored as an n8n *credential*, so junk traffic dies before an execution is even created.
 
 Convex's inbound routes each do the same four things: cap the body at 64 KB, verify, validate with a **strict** zod schema (unknown fields → 400), then call one idempotent internal mutation. A failure returns a generic error. The specific reason (stale, bad signature, unknown kid, wrong audience) is recorded as a per-minute bucketed security event, so a flood can't flood the database.
@@ -467,7 +485,7 @@ Membership emails ("someone wants to join" to admins, "you're in" to the newcome
 npm run verify
 ```
 
-`verify` runs typecheck, eslint, 95 tests, the workflow-sync check and the workflow policy lint.
+`verify` runs typecheck, eslint, 98 tests, the workflow-sync check and the workflow policy lint.
 
 | Suite | What it proves |
 |---|---|
@@ -486,7 +504,7 @@ To poke the live endpoints without n8n, use the simulator. It signs with the sam
 npx tsx scripts/n8n-sim.ts attack
 ```
 
-Attack mode sends one valid request, then tampered, stale, wrong-audience and unsigned ones. Only the first is accepted; the rest get 401.
+It targets local Convex and picks up the signing key `npm run setup` wrote to `n8n/.env`. For another deployment, set `CONVEX_SITE_URL` and `N8N_CALLBACK_SIGNING_KEYS`. Attack mode sends one valid request, then tampered, stale, wrong-audience and unsigned ones. Only the first is accepted; the rest get 401. The valid one is a real claim, so any overdue loan it finds is held for 15 minutes before n8n can remind that borrower.
 
 ## Running it for real, and at scale
 

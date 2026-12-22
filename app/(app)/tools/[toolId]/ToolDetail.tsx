@@ -134,7 +134,7 @@ function OwnerPanel({ pickupNote }: { pickupNote: string | null }) {
         <h2 className=" text-lg font-semibold">This one&apos;s yours</h2>
       </div>
       <div className="space-y-4 p-5">
-        <p className="text-[15px]">Neighbours see it on the board. Say yes or no to requests under Lending; edit the details from My tools.</p>
+        <p className="text-[15px]">Neighbours see it on the board. Say yes or no to requests under Incoming requests; edit the details from My listings.</p>
         <div className="rounded-xl border border-line bg-manila p-3">
           <p className="stamp flex items-center gap-1.5 text-ink-faint">
             <KeyRound size={13} /> Pickup details

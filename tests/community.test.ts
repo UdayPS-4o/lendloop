@@ -131,11 +131,34 @@ describe("joining", () => {
     const code2 = await root.mutation(api.community.rotateInvite, {});
     expect(code2).not.toBe(code1);
     const ben = await signIn("ben");
-    expect(await code(ben.mutation(api.users.join, { acceptGuidelines: true, inviteCode: code1 }))).toBe("INVALID_INPUT");
+    expect(await ben.mutation(api.users.join, { acceptGuidelines: true, inviteCode: code1 })).toEqual({ status: "new", inviteRejected: true });
     expect((await ben.query(api.users.me, {}))!.status).toBe("new"); // a bad code doesn't silently queue them
 
     // The public page never exposes the code.
     expect(JSON.stringify(await t.query(api.community.publicInfo, {}))).not.toContain(code2);
+  });
+
+  it("wrong invite codes count towards the hourly limit", async () => {
+    const { signIn, admin } = world();
+    const root = await admin();
+    await root.mutation(api.community.rotateInvite, {});
+    const eve = await signIn("eve");
+    for (let i = 0; i < 10; i++) {
+      expect(await eve.mutation(api.users.join, { acceptGuidelines: true, inviteCode: `guess${i}` })).toMatchObject({ inviteRejected: true });
+    }
+    expect(await code(eve.mutation(api.users.join, { acceptGuidelines: true, inviteCode: "guess10" }))).toBe("RATE_LIMITED");
+  });
+
+  it("a suspended person can't delete the account to shake off the suspension", async () => {
+    const { signIn, admin } = world();
+    const root = await admin();
+    const invite = await root.mutation(api.community.rotateInvite, {});
+    const sid = await signIn("sid");
+    await sid.mutation(api.users.join, { acceptGuidelines: true, inviteCode: invite });
+    const sidId = (await sid.query(api.users.me, {}))!._id;
+    await root.mutation(api.members.suspend, { userId: sidId, reason: "Kept tools for weeks" });
+    expect(await code(sid.mutation(api.account.deleteAccount, { confirm: "DELETE" }))).toBe("CONFLICT");
+    expect((await sid.query(api.users.me, {}))!.status).toBe("suspended");
   });
 
   it("an open community lets people straight in", async () => {

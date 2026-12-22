@@ -21,9 +21,9 @@ export default function AuditPage() {
         <div className="mb-6 flex items-start gap-3 rounded-xl border border-line bg-moss px-4 py-3.5 shadow-[var(--shadow-hard-sm)]">
           <Link2 size={18} className="mt-0.5 text-shop" />
           <div className="text-sm text-shop-deep">
-            <p className="font-semibold">Chain intact — {verdict.checked} entries verified.</p>
+            <p className="font-semibold">Chain intact — {verdict.truncated ? "first " : ""}{verdict.checked} entries verified.</p>
             <p className="mt-0.5 text-[13px]">
-              Each entry stores the SHA-256 of the one before it, so editing or deleting any past entry breaks every hash after it. Head{" "}
+              Each entry stores the SHA-256 of the one before it, so editing an entry, or deleting one from the middle, breaks every hash after it. Removing the newest entries can only be spotted by comparing the head with a copy kept elsewhere. Head{" "}
               <code className="font-mono text-[12px]">{verdict.headHash.slice(0, 16)}…</code> · re-verified live on every change.
             </p>
           </div>

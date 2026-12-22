@@ -14,6 +14,7 @@ export const RATE_LIMITS = {
   report: { max: 10, windowMs: 24 * HOUR },
   joinAttempt: { max: 10, windowMs: HOUR },
   exportData: { max: 5, windowMs: HOUR },
+  changeSettings: { max: 60, windowMs: HOUR },
 } as const;
 
 export async function enforceRateLimit(
