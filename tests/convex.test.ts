@@ -159,6 +159,27 @@ describe("role-based access, enforced in Convex", () => {
     expect(people.find((p) => p._id === alice.id)).toMatchObject({ trustedLender: true, email: "a••••e@example.com" });
   });
 
+  it("removing a listing closes and counts only what hasn't started; a loan that's out stays open", async () => {
+    const { t, alice, bob, carol, admin, drillId } = await setup();
+    const out = await bob.mutation(api.loans.request, { toolId: drillId, startDate: TODAY, endDate: addDays(TODAY, 1) });
+    await alice.mutation(api.loans.approve, { loanId: out });
+    const upcoming = await carol.mutation(api.loans.request, { toolId: drillId, startDate: addDays(TODAY, 3), endDate: addDays(TODAY, 4) });
+    await alice.mutation(api.loans.approve, { loanId: upcoming });
+    const pending = await carol.mutation(api.loans.request, { toolId: drillId, startDate: addDays(TODAY, 6), endDate: addDays(TODAY, 7) });
+
+    expect(await admin.mutation(api.admin.removeListing, { toolId: drillId, reason: "Unsafe tool" })).toEqual({ affectedRequests: 2 });
+    const [a, b, c] = await t.run((ctx) => Promise.all([out, upcoming, pending].map((id) => ctx.db.get(id))));
+    expect([a?.status, b?.status, c?.status]).toEqual(["approved", "cancelled", "declined"]);
+    const entry = await t.run((ctx) => ctx.db.query("auditLog").order("desc").first());
+    expect(entry).toMatchObject({ action: "tool.moderated", details: { affectedRequests: 2 } });
+
+    // Only a loan in progress: nothing is closed, so nothing is reported.
+    const sawId = await alice.mutation(api.tools.create, { name: "Hand saw", category: "hand_tools", condition: "good", description: "Sharp, with a blade guard." });
+    const sawLoan = await bob.mutation(api.loans.request, { toolId: sawId, startDate: TODAY, endDate: TODAY });
+    await alice.mutation(api.loans.approve, { loanId: sawLoan });
+    expect(await alice.mutation(api.tools.remove, { toolId: sawId })).toEqual({ affectedRequests: 0 });
+  });
+
   it("failure injection is admin-only and refused outside demo deployments", async () => {
     const { bob, admin } = await setup();
     const on = { failureRate: 0.5, corruptSignatures: false, minutes: 5 };

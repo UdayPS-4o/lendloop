@@ -32,6 +32,8 @@ export function cleanToolInput(input: { name: string; description: string; picku
  * - pending requests are declined, borrowers notified
  * - approved loans that haven't started are cancelled, borrowers notified
  * - a loan currently out stays open so the lender can still mark it returned
+ *
+ * Returns how many requests and loans were closed (and their borrowers notified).
  */
 export async function retireTool(
   ctx: MutationCtx,
@@ -52,7 +54,7 @@ export async function retireTool(
     updatedAt: now,
   });
 
-  const affected = await Promise.all(
+  const open = await Promise.all(
     (["pending", "approved"] as const).map((status) =>
       ctx.db
         .query("loans")
@@ -60,7 +62,8 @@ export async function retireTool(
         .collect(),
     ),
   );
-  for (const loan of affected.flat()) {
+  let closed = 0;
+  for (const loan of open.flat()) {
     if (loan.status === "approved" && loan.startDate <= today) continue;
     const nextStatus = loan.status === "pending" ? "declined" : "cancelled";
     await ctx.db.patch(loan._id, {
@@ -76,6 +79,7 @@ export async function retireTool(
       recipientId: loan.borrowerId,
       actorId: actor._id,
     });
+    closed++;
   }
-  return affected.flat().length;
+  return closed;
 }
