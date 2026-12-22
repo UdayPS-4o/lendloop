@@ -29,10 +29,12 @@ function convexOrigins(): string[] {
 
 const isDev = process.env.NODE_ENV !== "production";
 const clerk = clerkFrontendApi();
+// Clerk's optional bot-protection script (*.protect.clerk.com) is left out on purpose: letting it run
+// froze the sign-in page for seconds at a time. Sign-in works without it; the browser logs one blocked load.
 
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' ${isDev ? "'unsafe-eval'" : ""} ${clerk.join(" ")} https://cdn.protect.clerk.com https://challenges.cloudflare.com`,
+  `script-src 'self' 'unsafe-inline' ${isDev ? "'unsafe-eval'" : ""} ${clerk.join(" ")} https://challenges.cloudflare.com`,
   `connect-src 'self' ${clerk.join(" ")} ${convexOrigins().join(" ")} https://clerk-telemetry.com`,
   // Listing photos are served from Convex storage; blob: is the local preview before upload.
   `img-src 'self' data: blob: https://img.clerk.com ${convexOrigins()[0] ?? ""}`,
