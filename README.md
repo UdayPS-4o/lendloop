@@ -90,7 +90,7 @@ Deep dives: [docs/DEPLOY.md](docs/DEPLOY.md) (runbook for a real community) · [
 - **Data minimisation as a contract.** Emails are *pointers, not copies*. n8n gets first names, the recipient's email address, a tool name, dates and a link back, and nothing else. The test suite pins this.
 - **One-command wiring** (`npm run setup`): it generates every secret, writes `n8n/.env` (mode 600) and configures Convex. `--rotate` rotates keys with no downtime.
 - **A workflow policy linter in CI.** If a workflow edited in the n8n UI and re-exported drops a security property (signature check, retries, error workflow, no literal secrets…), the build fails.
-- **98 tests** covering:
+- **99 tests** covering:
   - the permission matrix
   - the state machine
   - signing in both directions, *including the actual n8n Code nodes*
@@ -488,7 +488,7 @@ Membership emails ("someone wants to join" to admins, "you're in" to the newcome
 npm run verify
 ```
 
-`verify` runs typecheck, eslint, 98 tests, the workflow-sync check and the workflow policy lint.
+`verify` runs typecheck, eslint, 99 tests, the workflow-sync check and the workflow policy lint.
 
 | Suite | What it proves |
 |---|---|
