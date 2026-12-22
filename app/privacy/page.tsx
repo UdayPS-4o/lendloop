@@ -2,8 +2,13 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { CommunityName, ContactLink } from "@/app/landing";
 import { ProsePage, PublicShell } from "@/components/layout/PublicShell";
+import { publicPage } from "@/lib/site";
 
-export const metadata: Metadata = { title: "Privacy" };
+export const metadata: Metadata = {
+  title: "Privacy",
+  description: "What LendLoop stores, who can see it, how long it's kept, and how to download or delete it.",
+  ...publicPage("/privacy"),
+};
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (

@@ -2,8 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ContactLink, HouseRules, JoinCta } from "@/app/landing";
 import { ProsePage, PublicShell } from "@/components/layout/PublicShell";
+import { publicPage } from "@/lib/site";
 
-export const metadata: Metadata = { title: "House rules" };
+export const metadata: Metadata = {
+  title: "House rules",
+  description: "What everyone agrees to when they join LendLoop, and what to do if a loan goes wrong.",
+  ...publicPage("/guidelines"),
+};
 
 export default function GuidelinesPage() {
   return (

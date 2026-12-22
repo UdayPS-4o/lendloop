@@ -184,6 +184,7 @@ In [Vercel](https://vercel.com), import the repository. Then, under **Settings**
 | `CONVEX_DEPLOY_KEY` | The production deploy key from step 1 |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | `pk_live_…` |
 | `CLERK_SECRET_KEY` | `sk_live_…` |
+| `NEXT_PUBLIC_SITE_URL` | `https://tools.example.org` (canonical links, share cards, sitemap) |
 
 - **Domains**: add `tools.example.org` and the DNS record Vercel asks for.
 

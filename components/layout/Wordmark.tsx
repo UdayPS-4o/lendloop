@@ -1,13 +1,18 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-/** The loop: two rings, a tool going out and coming back. */
+/**
+ * The mark: two hex keys, each an L, one going out and one coming back, closing
+ * a loop between them. app/icon.svg and the PNG icons are the same drawing.
+ */
 export function LoopMark({ className }: { className?: string }) {
   return (
     <span className={cn("inline-grid size-7 shrink-0 place-items-center rounded-lg bg-accent", className)} aria-hidden>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2">
-        <circle cx="9" cy="12" r="5" />
-        <circle cx="15" cy="12" r="5" />
+      <svg viewBox="0 0 32 32" className="size-full" fill="none" stroke="#fff" strokeWidth="3.9">
+        <g transform="rotate(45 16 16)">
+          <path d="M9.8 6.2v12.4a5.2 5.2 0 0 0 5.2 5.2h1.7" />
+          <path d="M22.2 25.8V13.4A5.2 5.2 0 0 0 17 8.2h-1.7" />
+        </g>
       </svg>
     </span>
   );

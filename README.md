@@ -1,3 +1,5 @@
+<img src="app/icon.svg" width="64" height="64" alt="">
+
 # LendLoop
 
 **Borrow what you need. Lend what you don't.** A tool-lending board for one neighbourhood: list the drill that lives in your garage, borrow a ladder for Saturday, and get a friendly nudge when something's overdue.
@@ -446,6 +448,7 @@ Membership emails ("someone wants to join" to admins, "you're in" to the newcome
 |---|---|
 | `CONVEX_DEPLOYMENT`, `NEXT_PUBLIC_CONVEX_URL`, `NEXT_PUBLIC_CONVEX_SITE_URL` | Which Convex deployment to use |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Clerk application keys |
+| `NEXT_PUBLIC_SITE_URL` | Optional. This copy's public address, for canonical links, share cards and the sitemap |
 
 **Convex deployment env** (`npx convex env set …`; setup writes all but the first)
 

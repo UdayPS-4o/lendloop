@@ -1,6 +1,25 @@
 import { Check, FileText, Lock, ShieldCheck, UserCheck } from "lucide-react";
+import type { Metadata } from "next";
 import { PublicShell } from "@/components/layout/PublicShell";
+import { DESCRIPTION, publicPage, SITE_URL } from "@/lib/site";
 import { CommunityName, HeroHeadline, HeroPreview, HouseRules, JoinCta, LiveCounts, PublicCatalogue } from "./landing";
+
+export const metadata: Metadata = publicPage("/");
+
+/** For search engines: what this is and that it costs nothing. */
+const JSON_LD = {
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  name: "LendLoop",
+  url: SITE_URL.href,
+  description: DESCRIPTION,
+  image: new URL("/og.png", SITE_URL).href,
+  applicationCategory: "LifestyleApplication",
+  operatingSystem: "Any",
+  browserRequirements: "Requires JavaScript",
+  isAccessibleForFree: true,
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+};
 
 const STEPS = [
   ["List what you own", "Add a photo, the condition and a line of description. Takes about a minute."],
@@ -26,6 +45,7 @@ const SEES = [
 export default function Home() {
   return (
     <PublicShell>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }} />
       <section className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center gap-14 px-6 pb-[72px] pt-14 sm:pt-[88px]">
         <div className="flex min-w-0 flex-[1_1_480px] flex-col gap-6">
           <span className="inline-flex h-6 items-center gap-1.5 self-start rounded-full bg-manila px-2.5 text-xs font-medium text-ink-faint">
